@@ -1,7 +1,7 @@
 """
 Một kết nối WebSocket cho mỗi tab trình duyệt: wss://domain/ws/chat/?token=...
 Client -> Server:
-  {"type": "message.send", "conversation_id", "content", "file_url"?, "client_id"?}
+  {"type": "message.send", "conversation_id", "content", "file_url"?, "client_id"?, "reply_to_id"?}
   {"type": "typing", "conversation_id", "is_typing"}
   {"type": "read", "conversation_id"}
   {"type": "ping"}
@@ -57,6 +57,7 @@ class RealtimeConsumer(AsyncJsonWebsocketConsumer):
                     content.get("file_url", ""),
                     content.get("file_type", ""),
                     content.get("client_id"),
+                    content.get("reply_to_id") or None,
                 )
             elif kind == "typing":
                 await database_sync_to_async(services.broadcast_typing)(

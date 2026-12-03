@@ -5,9 +5,18 @@ import { errorMessage } from '../lib/errors';
 import { timeAgo } from '../lib/format';
 import { useAuth } from '../store/auth';
 import { toast } from '../store/toast';
+import { confirmDialog } from './ConfirmDialog';
 import { Avatar, Spinner, UserLink } from './ui';
 
-function CommentForm({ onSubmit, initial = '', placeholder = 'Viết bình luận...', autoFocus, busy }) {
+/** onCancel (tuỳ chọn): hiện nút Hủy và cho phép bấm Esc để đóng ô trả lời / sửa (UPDATE_COMMENT_01). */
+function CommentForm({
+  onSubmit,
+  onCancel,
+  initial = '',
+  placeholder = 'Viết bình luận...',
+  autoFocus,
+  busy,
+}) {
   const [text, setText] = useState(initial);
   const user = useAuth((s) => s.user);
   return (
@@ -24,6 +33,7 @@ function CommentForm({ onSubmit, initial = '', placeholder = 'Viết bình luậ
         className="input rounded-full py-2"
         value={text}
         onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => e.key === 'Escape' && onCancel?.()}
         placeholder={placeholder}
         autoFocus={autoFocus}
         maxLength={2000}
@@ -32,6 +42,11 @@ function CommentForm({ onSubmit, initial = '', placeholder = 'Viết bình luậ
       <button className="btn-primary rounded-full px-3 py-2" disabled={busy || !text.trim()}>
         Gửi
       </button>
+      {onCancel && (
+        <button type="button" className="btn-ghost rounded-full px-3 py-2" onClick={onCancel}>
+          Hủy
+        </button>
+      )}
     </form>
   );
 }
@@ -71,6 +86,7 @@ function CommentNode({ node, postId, depth }) {
           <CommentForm
             initial={node.content}
             onSubmit={(t) => edit.mutate(t)}
+            onCancel={() => setEditing(false)}
             busy={edit.isPending}
             autoFocus
           />
@@ -85,18 +101,26 @@ function CommentNode({ node, postId, depth }) {
           {node.is_edited && <span>Đã sửa</span>}
           {depth < 3 && (
             <button className="font-semibold hover:underline" onClick={() => setReplying(!replying)}>
-              Trả lời
+              {replying ? 'Hủy trả lời' : 'Trả lời'}
             </button>
           )}
           {node.can_edit && (
             <button className="font-semibold hover:underline" onClick={() => setEditing(!editing)}>
-              Sửa
+              {editing ? 'Hủy sửa' : 'Sửa'}
             </button>
           )}
           {node.can_delete && (
             <button
               className="font-semibold hover:underline"
-              onClick={() => window.confirm('Xóa bình luận này và các trả lời?') && remove.mutate()}
+              onClick={async () => {
+                const ok = await confirmDialog({
+                  title: 'Xóa bình luận?',
+                  message: 'Bình luận này và các trả lời bên dưới sẽ bị xóa.',
+                  confirmText: 'Xóa',
+                  danger: true,
+                });
+                if (ok) remove.mutate();
+              }}
             >
               Xóa
             </button>
@@ -107,6 +131,7 @@ function CommentNode({ node, postId, depth }) {
             <CommentForm
               placeholder={`Trả lời ${node.user?.full_name || ''}...`}
               autoFocus
+              onCancel={() => setReplying(false)}
               busy={reply.isPending}
               onSubmit={(text, reset) =>
                 reply.mutate(

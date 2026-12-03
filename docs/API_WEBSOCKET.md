@@ -8,6 +8,7 @@ Tài liệu này là bản tóm tắt để tra cứu nhanh.
 - Tiền tố `/api/v1/`, JSON, xác thực bằng header `Authorization: Bearer <access_token>`.
 - Phản hồi thành công: `{ "success": true, "message": "...", "data": ... }`.
 - Phản hồi lỗi: `{ "success": false, "message": "...", "errors": {...}, "code": "MA_LOI" }` với mã HTTP đúng ngữ nghĩa (400, 401, 403, 404, 429).
+- Mọi phản hồi `/api/` có `Cache-Control: private, no-store` và `Vary: Authorization, Cookie`: CDN/proxy không được cache.
 - Danh sách dùng phân trang con trỏ: `data = { results: [...], next: "<url có ?cursor=>", previous }`.
 - Refresh token nằm trong cookie `refresh_token` (HttpOnly, Secure, SameSite=Strict, Path=/api/v1/auth/). Frontend gọi API với `withCredentials: true`.
 - Mã lỗi đáng chú ý: `EMAIL_NOT_VERIFIED`, `ACCOUNT_BANNED`, `LOGIN_LOCKED`, `OTP_INVALID`, `OTP_EXPIRED`, `OTP_LOCKED`, `OTP_COOLDOWN`, `REFRESH_REUSED`, `FILE_TOO_LARGE`, `FILE_TYPE_NOT_ALLOWED`, `DUPLICATE_REPORT`.
@@ -36,7 +37,7 @@ Tài liệu này là bản tóm tắt để tra cứu nhanh.
 | --- | --- | --- |
 | GET,PATCH | `/api/v1/users/me/` | UC-07: xem / cập nhật hồ sơ của chính mình. |
 | GET | `/api/v1/users/search/` | UC-08: tìm kiếm người dùng theo tên tiếng Việt có/không dấu. |
-| GET | `/api/v1/users/suggestions/` |  |
+| GET | `/api/v1/users/suggestions/` | Gợi ý kết bạn, mỗi người kèm `mutual_friends_count` (số bạn chung) |
 | GET | `/api/v1/users/friends/` | Danh sách bạn bè của mình hoặc của người khác (?user_id=). |
 | GET,POST | `/api/v1/users/friends/requests/` | UC-09: xem lời mời (direction=received/sent) / gửi lời mời kết bạn. |
 | POST | `/api/v1/users/friends/requests/{friendship_id}/accept/` |  |
@@ -89,7 +90,7 @@ Tài liệu này là bản tóm tắt để tra cứu nhanh.
 | GET | `/api/v1/chat/conversations/` |  |
 | POST | `/api/v1/chat/conversations/direct/` | UC-22: mở (hoặc tạo) hội thoại 1-1 với bạn bè. |
 | POST | `/api/v1/chat/conversations/group/` | UC-23: tạo nhóm chat từ danh sách bạn bè. |
-| GET | `/api/v1/chat/conversations/{conversation_id}/` |  |
+| GET, PATCH | `/api/v1/chat/conversations/{conversation_id}/` | Xem hội thoại; PATCH `{title?, avatar_url?}` đổi tên/ảnh nhóm chat (chỉ nhóm chat, mọi thành viên) |
 | POST | `/api/v1/chat/conversations/{conversation_id}/members/` |  |
 | DELETE | `/api/v1/chat/conversations/{conversation_id}/members/{user_id}/` |  |
 | GET,POST | `/api/v1/chat/conversations/{conversation_id}/messages/` | UC-24: lịch sử tin nhắn (cursor, mới nhất trước) / gửi tin nhắn qua REST (dự phòng khi mất WebSocket). |
@@ -131,7 +132,7 @@ frontend refresh token rồi kết nối lại.
 
 | type | Trường | Ý nghĩa |
 | --- | --- | --- |
-| `message.send` | `conversation_id`, `content`, `file_url?`, `file_type?`, `client_id?` | Gửi tin nhắn (lưu MySQL rồi phát tới mọi thành viên) |
+| `message.send` | `conversation_id`, `content`, `file_url?`, `file_type?`, `client_id?`, `reply_to_id?` | Gửi tin nhắn (lưu MySQL rồi phát tới mọi thành viên). `reply_to_id` = id tin nhắn được trả lời, phải cùng cuộc trò chuyện; payload trả về có `reply_to {id, sender_id, content, file_type}` |
 | `typing` | `conversation_id`, `is_typing` | Tín hiệu đang soạn tin (chỉ đi qua Redis, không ghi DB) |
 | `read` | `conversation_id` | Đánh dấu đã xem (cập nhật `last_read_at`) |
 | `ping` | | Giữ trạng thái online (gửi 25 giây/lần; TTL online 70 giây) |
@@ -146,6 +147,7 @@ frontend refresh token rồi kết nối lại.
 | `presence` | Bạn bè vừa online / offline |
 | `notification.new` | Thông báo mới (kèm `unread_count`) |
 | `conversation.new` | Được thêm vào nhóm chat mới |
+| `conversation.updated` | Nhóm chat vừa được đổi tên hoặc đổi ảnh (`title`, `avatar_url`, `updated_by`) |
 | `pong`, `error` | Phản hồi ping / lỗi nghiệp vụ |
 
 Kiến trúc: mỗi kết nối tham gia group `user_<id>` trên Redis Channel Layer. Server gửi gói tin

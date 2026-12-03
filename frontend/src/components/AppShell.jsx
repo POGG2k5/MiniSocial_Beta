@@ -181,8 +181,26 @@ function OnlineFriends() {
   );
 }
 
+/**
+ * BG_UI_02: /auth/refresh chỉ trả thông tin đăng nhập (không có ảnh đại diện), nên sau khi F5
+ * avatar trên thanh trên cùng bị mất. Lấy hồ sơ của mình và gộp avatar vào store.
+ */
+function useSyncMyProfile() {
+  const myProfile = useQuery({ queryKey: ['me-profile'], queryFn: userApi.me, staleTime: 5 * 60_000 });
+  useEffect(() => {
+    if (!myProfile.data) return;
+    const current = useAuth.getState().user;
+    if (!current) return;
+    const { full_name, avatar_url } = myProfile.data;
+    if (current.avatar_url !== avatar_url || current.full_name !== full_name) {
+      useAuth.getState().setUser({ ...current, full_name, avatar_url });
+    }
+  }, [myProfile.data]);
+}
+
 export default function AppShell() {
   useRealtimeConnection();
+  useSyncMyProfile();
   const user = useAuth((s) => s.user);
   const badges = useBadges();
   const items = navItems(user, badges);

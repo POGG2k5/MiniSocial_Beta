@@ -55,6 +55,9 @@ export function useRealtimeConnection() {
         toast.info(data.content);
       } else if (type === 'conversation.new') {
         qc.invalidateQueries({ queryKey: ['conversations'] });
+      } else if (type === 'conversation.updated') {
+        qc.invalidateQueries({ queryKey: ['conversation', data.conversation_id] });
+        qc.invalidateQueries({ queryKey: ['conversations'] });
       } else if (type === 'error') {
         toast.error(data.message);
       }

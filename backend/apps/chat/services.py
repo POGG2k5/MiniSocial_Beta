@@ -1,5 +1,7 @@
 """CHAT SERVICE: hội thoại 1-1 / nhóm, tin nhắn, đã xem, typing, presence."""
 
+import uuid
+
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
@@ -44,6 +46,7 @@ def conversation_payload(conv, user):
     return {
         "id": str(conv.id),
         "type": conv.type,
+        "avatar_url": conv.avatar_url,
         "title": conv.title
         or ", ".join(summaries[str(m.user_id)]["full_name"] for m in others if str(m.user_id) in summaries),
         "members": [
@@ -62,6 +65,18 @@ def conversation_payload(conv, user):
     }
 
 
+def reply_preview(msg):
+    """Trích đoạn tin nhắn gốc để hiển thị phía trên câu trả lời."""
+    if msg is None:
+        return None
+    return {
+        "id": str(msg.id),
+        "sender_id": str(msg.sender_id),
+        "content": msg.content[:200],
+        "file_type": msg.file_type,
+    }
+
+
 def message_payload(msg, client_id=None):
     data = {
         "id": str(msg.id),
@@ -70,6 +85,7 @@ def message_payload(msg, client_id=None):
         "content": msg.content,
         "file_url": msg.file_url,
         "file_type": msg.file_type,
+        "reply_to": reply_preview(msg.reply_to) if msg.reply_to_id else None,
         "created_at": msg.created_at.isoformat(),
     }
     if client_id:
@@ -116,6 +132,40 @@ def _validate_new_members(user, ids):
     invalid = [i for i in ids if str(i) not in friend_ids]
     if invalid:
         raise ServiceError("Chỉ có thể thêm bạn bè vào nhóm chat", errors={"member_ids": invalid})
+
+
+def update_group_chat(user, conversation_id, data):
+    """
+    UPDATE_CHAT_01: đổi tên / ảnh nhóm chat sau khi tạo.
+    Mọi thành viên đều đổi được (giống Messenger); các thành viên khác nhận sự kiện realtime.
+    """
+    m = assert_member(user, conversation_id)
+    conv = m.conversation
+    if conv.type != Conversation.Type.GROUP:
+        raise ServiceError("Chỉ đổi được tên và ảnh của nhóm chat")
+    fields = []
+    if "title" in data:
+        title = sanitize_text(data["title"], 100)
+        if not title:
+            raise ServiceError("Tên nhóm chat không được để trống", errors={"title": ["Bắt buộc"]})
+        conv.title = title
+        fields.append("title")
+    if "avatar_url" in data:
+        url = (data["avatar_url"] or "").strip()
+        if url and not url.startswith(settings.MEDIA_PUBLIC_BASE_URL):
+            raise ServiceError("Ảnh phải được tải lên qua hệ thống", errors={"avatar_url": ["URL không hợp lệ"]})
+        conv.avatar_url = url
+        fields.append("avatar_url")
+    if fields:
+        conv.save(update_fields=fields + ["updated_at"])
+        payload = {
+            "conversation_id": str(conv.id),
+            "title": conv.title,
+            "avatar_url": conv.avatar_url,
+            "updated_by": str(user.id),
+        }
+        transaction.on_commit(lambda: push_to_users(member_ids(conv.id), "conversation.updated", payload))
+    return conv
 
 
 @transaction.atomic
@@ -172,11 +222,11 @@ def remove_member(user, conversation_id, target_id):
 # ------------------------------------------------------------------ Tin nhắn
 def messages_queryset(user, conversation_id):
     assert_member(user, conversation_id)
-    return Message.objects.filter(conversation_id=conversation_id)
+    return Message.objects.filter(conversation_id=conversation_id).select_related("reply_to")
 
 
 @transaction.atomic
-def send_message(user, conversation_id, content="", file_url="", file_type="", client_id=None):
+def send_message(user, conversation_id, content="", file_url="", file_type="", client_id=None, reply_to_id=None):
     m = assert_member(user, conversation_id)
     content = sanitize_text(content, 5000)
     file_url = (file_url or "").strip()
@@ -189,9 +239,19 @@ def send_message(user, conversation_id, content="", file_url="", file_type="", c
         other = next((i for i in ids if i != str(user.id)), None)
         if other and user_services.is_blocked(user.id, other):
             raise PermissionDenied("Không thể nhắn tin do quan hệ chặn")
+    reply_to = None
+    if reply_to_id:
+        try:
+            reply_to_id = uuid.UUID(str(reply_to_id))
+        except ValueError:
+            raise ServiceError("Mã tin nhắn được trả lời không hợp lệ")
+        reply_to = Message.objects.filter(id=reply_to_id, conversation_id=conversation_id).first()
+        if reply_to is None:
+            raise NotFound("Tin nhắn được trả lời không tồn tại trong cuộc trò chuyện này")
     msg = Message.objects.create(
         conversation_id=conversation_id,
         sender=user,
+        reply_to=reply_to,
         content=content,
         file_url=file_url,
         file_type=file_type if file_type in ("IMAGE", "VIDEO") else ("IMAGE" if file_url else ""),

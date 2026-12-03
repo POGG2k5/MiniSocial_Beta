@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Lock, Globe2, UsersRound, Search } from 'lucide-react';
 import { groupApi } from '../api/endpoints';
-import { EmptyState, Modal, PageLoader, Tabs } from '../components/ui';
+import { EmptyState, Modal, PageLoader, RetryImage, Tabs } from '../components/ui';
 import { useDebounced } from '../hooks/useDebounced';
 import { errorMessage } from '../lib/errors';
 import { toast } from '../store/toast';
@@ -132,7 +132,11 @@ export default function GroupsPage() {
               to={`/groups/${g.id}`}
               className="card block overflow-hidden hover:ring-2 hover:ring-ink/10"
             >
-              <div className="h-20 bg-gradient-to-br from-ink to-ink-600" />
+              <div className="h-20 bg-gradient-to-br from-ink to-ink-600">
+                {g.cover_url && (
+                  <RetryImage src={g.cover_url} alt="" className="h-full w-full object-cover" />
+                )}
+              </div>
               <div className="p-4">
                 <p className="truncate font-semibold">{g.name}</p>
                 <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">

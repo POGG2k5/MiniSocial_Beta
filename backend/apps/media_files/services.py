@@ -113,23 +113,33 @@ def attach_post_media(post_id, files, validated=None):
 
 
 def upload_single(uploaded, purpose):
-    """Ảnh đại diện / ảnh bìa / ảnh trong chat. Trả URL đích ngay, Celery xử lý nền."""
-    from .tasks import process_upload
+    """
+    Ảnh đại diện / ảnh bìa / ảnh trong chat: xử lý ngay trong request rồi mới trả URL.
+
+    BG_UI_02: trước đây trả URL khi Celery chưa xử lý xong. Trình duyệt tải URL đó ngay,
+    nhận 404 và Cloudflare có thể cache luôn 404 trong vài phút, nên ảnh lúc hiện lúc không.
+    Một tệp đơn lẻ (<= 10MB) nén mất khoảng 1-2 giây nên xử lý đồng bộ là chấp nhận được.
+    """
+    from .tasks import store_media
 
     if purpose not in PURPOSES:
         raise ServiceError("purpose phải là avatar | cover | chat")
     kind, mime = validate_upload(uploaded)
     if purpose in ("avatar", "cover") and kind != PostMedia.MediaType.IMAGE:
         raise ServiceError("Ảnh đại diện / ảnh bìa phải là tệp hình ảnh")
-    temp_path = _save_temp(uploaded, mime)
     key, thumb_key, out_mime = _target_keys(purpose + "s", str(uuid6.uuid7()), mime)
-    transaction.on_commit(lambda: process_upload.delay(temp_path, key, thumb_key, mime, None))
+    uploaded.seek(0)
+    try:
+        store_media(uploaded.read(), key, thumb_key, mime)
+    except Exception:  # noqa: BLE001
+        logger.exception("Xử lý tệp tải lên thất bại: %s", key)
+        raise ServiceError("Không xử lý được tệp tải lên, vui lòng thử lại", code="UPLOAD_FAILED")
     return {
         "url": public_url(key),
         "thumbnail_url": public_url(thumb_key) if thumb_key else "",
         "media_type": kind,
         "mime_type": out_mime,
-        "status": "PROCESSING",
+        "status": "READY",
     }
 
 

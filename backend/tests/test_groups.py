@@ -64,3 +64,18 @@ def test_update_and_delete_group(client_a, client_b):
     from apps.posts.models import Post
 
     assert Post.objects.get(id=pid).deleted_at is not None
+
+
+def test_group_cover_image(client_a, client_b, settings):
+    """UPDATE_GROUP_01: quản trị viên nhóm đặt / gỡ ảnh bìa; chỉ nhận ảnh tải lên qua hệ thống."""
+    gid = client_a.post("/api/v1/groups/", {"name": "Có bìa"}, format="json").data["data"]["id"]
+    cover = settings.MEDIA_PUBLIC_BASE_URL + "/covers/nhom.webp"
+    r = client_a.patch(f"/api/v1/groups/{gid}/", {"cover_url": cover}, format="json")
+    assert r.status_code == 200 and r.data["data"]["cover_url"] == cover
+    assert client_b.get("/api/v1/groups/?q=co bia").data["data"][0]["cover_url"] == cover
+    assert (
+        client_a.patch(f"/api/v1/groups/{gid}/", {"cover_url": "https://evil.com/a.png"}, format="json").status_code
+        == 400
+    )
+    assert client_b.patch(f"/api/v1/groups/{gid}/", {"cover_url": cover}, format="json").status_code == 403
+    assert client_a.patch(f"/api/v1/groups/{gid}/", {"cover_url": ""}, format="json").data["data"]["cover_url"] == ""

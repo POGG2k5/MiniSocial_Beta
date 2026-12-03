@@ -21,12 +21,6 @@ docker compose exec backend python manage.py seed_demo   # dữ liệu mẫu (ch
 | http://localhost:9001 | MinIO console (minioadmin / minioadmin123) |
 | localhost:3306 | MySQL cho DBeaver/TablePlus (social_user / social_pass123) |
 
-Tài khoản demo: `admin@minisocial.local` / `Admin@123` và `linh@`, `son@`, `ha@`, `duc@`, `mai@`, `khoa@minisocial.local` / `Demo@123`.
-
-**Mã OTP khi chạy local:** để trống `RESEND_API_KEY` thì mã được in ra log: `docker compose logs -f worker`.
-
-Nếu từng chạy bản cũ: `docker compose down -v` để xóa CSDL cũ (migration đã được tạo lại).
-
 ## Cấu trúc thư mục
 
 ```text

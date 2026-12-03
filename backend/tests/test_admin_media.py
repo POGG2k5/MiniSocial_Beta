@@ -107,10 +107,17 @@ def test_admin_users_and_dashboard(admin_user, user):
 
 
 def test_single_upload_avatar(client_a, settings):
-    r = client_a.post("/api/v1/media/upload/", {"file": make_image(), "purpose": "avatar"}, format="multipart")
+    from unittest import mock
+
+    # BG_UI_02: ảnh phải có trên kho lưu trữ ngay khi API trả URL, không phụ thuộc Celery
+    with mock.patch("apps.media_files.tasks.process_upload.delay", side_effect=AssertionError("không dùng Celery")):
+        r = client_a.post("/api/v1/media/upload/", {"file": make_image(), "purpose": "avatar"}, format="multipart")
     assert r.status_code == 201
     url = r.data["data"]["url"]
     assert url.startswith(settings.MEDIA_PUBLIC_BASE_URL) and url.endswith(".webp")
+    assert r.data["data"]["status"] == "READY"
+    stored = settings.MEDIA_ROOT / url.removeprefix(settings.MEDIA_PUBLIC_BASE_URL + "/")
+    assert stored.exists() and stored.with_name(stored.stem + "_thumb.webp").exists()
     assert client_a.patch("/api/v1/users/me/", {"avatar_url": url}, format="json").status_code == 200
 
 

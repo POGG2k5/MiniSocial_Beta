@@ -13,6 +13,17 @@ from .storage import get_storage
 logger = logging.getLogger(__name__)
 
 
+def store_media(data, key, thumb_key, mime):
+    """Nén ảnh sang WebP + thumbnail rồi đẩy lên R2/MinIO; GIF và video giữ nguyên."""
+    storage = get_storage()
+    if mime.startswith("image/") and mime != "image/gif":
+        storage.put(key, processing.to_webp(data), "image/webp")
+        if thumb_key:
+            storage.put(thumb_key, processing.make_thumbnail(data), "image/webp")
+    else:
+        storage.put(key, data, mime)
+
+
 @shared_task(bind=True, max_retries=3, default_retry_delay=5)
 def process_upload(self, temp_path, key, thumb_key, mime, media_id=None):
     """
@@ -20,16 +31,10 @@ def process_upload(self, temp_path, key, thumb_key, mime, media_id=None):
     stream lên Cloudflare R2 / MinIO, cập nhật trạng thái post_media.
     GIF động và video được giữ nguyên định dạng.
     """
-    storage = get_storage()
     try:
         with open(temp_path, "rb") as fh:
             data = fh.read()
-        if mime.startswith("image/") and mime != "image/gif":
-            storage.put(key, processing.to_webp(data), "image/webp")
-            if thumb_key:
-                storage.put(thumb_key, processing.make_thumbnail(data), "image/webp")
-        else:
-            storage.put(key, data, mime)
+        store_media(data, key, thumb_key, mime)
         if media_id:
             PostMedia.objects.filter(id=media_id).update(status=PostMedia.Status.READY)
     except FileNotFoundError:

@@ -13,6 +13,7 @@ class Conversation(BaseModel):
 
     type = models.CharField(max_length=10, choices=Type.choices, default=Type.DIRECT)
     title = models.CharField(max_length=100, blank=True, default="")
+    avatar_url = models.CharField(max_length=500, blank=True, default="")  # UPDATE_CHAT_01: ảnh nhóm chat
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="created_conversations"
     )
@@ -49,6 +50,8 @@ class Message(BaseModel):
     content = models.TextField(blank=True, default="")
     file_url = models.CharField(max_length=500, blank=True, default="")
     file_type = models.CharField(max_length=10, blank=True, default="")  # IMAGE | VIDEO
+    # BG_CHAT_01: trả lời một tin nhắn cụ thể trong cùng cuộc trò chuyện (tự tham chiếu)
+    reply_to = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="replies")
 
     class Meta:
         db_table = "messages"

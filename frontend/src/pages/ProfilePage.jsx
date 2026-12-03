@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Camera, MapPin, Cake, MessageCircle, Ban, Flag, Pencil, UserX } from 'lucide-react';
 import { chatApi, mediaApi, postApi, userApi } from '../api/endpoints';
+import { confirmDialog } from '../components/ConfirmDialog';
 import FriendButton from '../components/FriendButton';
 import PostCard from '../components/PostCard';
 import PostComposer from '../components/PostComposer';
@@ -19,7 +20,7 @@ import {
 } from '../components/ui';
 import { useCursorList } from '../hooks/useCursorList';
 import { errorMessage } from '../lib/errors';
-import { timeAgo } from '../lib/format';
+import { mutualLabel, timeAgo } from '../lib/format';
 import { useAuth } from '../store/auth';
 import { toast } from '../store/toast';
 
@@ -35,6 +36,7 @@ function EditProfile({ profile, open, onClose }) {
     mutationFn: () => userApi.updateMe({ ...form, birth_date: form.birth_date || null }),
     onSuccess: (p) => {
       qc.setQueryData(['profile', p.id], p);
+      qc.setQueryData(['me-profile'], p);
       useAuth
         .getState()
         .setUser({ ...useAuth.getState().user, full_name: p.full_name, avatar_url: p.avatar_url });
@@ -122,6 +124,7 @@ export default function ProfilePage() {
     },
     onSuccess: (p) => {
       qc.setQueryData(['profile', userId], p);
+      qc.setQueryData(['me-profile'], p);
       useAuth.getState().setUser({ ...me, avatar_url: p.avatar_url });
       toast.success('Đã cập nhật ảnh. Ảnh sẽ hiển thị sau vài giây khi xử lý xong.');
     },
@@ -205,7 +208,10 @@ export default function ProfilePage() {
             </div>
             <div className="min-w-0 flex-1 pb-1">
               <h1 className="text-2xl font-bold">{p.full_name}</h1>
-              <p className="text-sm text-muted">{p.friends_count} bạn bè</p>
+              <p className="text-sm text-muted">
+                {p.friends_count} bạn bè
+                {p.mutual_friends_count > 0 && ` · ${mutualLabel(p.mutual_friends_count)}`}
+              </p>
             </div>
             <div className="flex flex-wrap gap-2 pb-1">
               {isMe ? (
@@ -225,10 +231,15 @@ export default function ProfilePage() {
                       className="btn-ghost px-3"
                       title="Chặn"
                       aria-label="Chặn"
-                      onClick={() =>
-                        window.confirm(`Chặn ${p.full_name}? Hai bạn sẽ không thấy nhau nữa.`) &&
-                        block.mutate()
-                      }
+                      onClick={async () => {
+                        const ok = await confirmDialog({
+                          title: `Chặn ${p.full_name}?`,
+                          message: 'Hai bạn sẽ không thấy nhau, không nhắn tin và không kết bạn được nữa.',
+                          confirmText: 'Chặn',
+                          danger: true,
+                        });
+                        if (ok) block.mutate();
+                      }}
                     >
                       <Ban className="h-4 w-4" />
                     </button>

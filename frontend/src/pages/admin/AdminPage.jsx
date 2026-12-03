@@ -5,6 +5,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { ShieldCheck, Bot } from 'lucide-react';
 import clsx from 'clsx';
 import { adminApi } from '../../api/endpoints';
+import { confirmDialog } from '../../components/ConfirmDialog';
 import { Avatar, EmptyState, LoadMore, Modal, PageLoader, Tabs, UserLink } from '../../components/ui';
 import { useCursorList } from '../../hooks/useCursorList';
 import { useDebounced } from '../../hooks/useDebounced';
@@ -304,9 +305,16 @@ function UsersAdmin() {
                     (u.is_active ? (
                       <button
                         className="btn-danger px-3 py-1.5"
-                        onClick={() =>
-                          window.confirm(`Khóa tài khoản ${u.full_name}?`) && m.mutate({ u, ban: true })
-                        }
+                        onClick={async () => {
+                          const ok = await confirmDialog({
+                            title: `Khóa tài khoản ${u.full_name}?`,
+                            message:
+                              'Người dùng bị đăng xuất ngay trên mọi thiết bị và không đăng nhập lại được.',
+                            confirmText: 'Khóa tài khoản',
+                            danger: true,
+                          });
+                          if (ok) m.mutate({ u, ban: true });
+                        }}
                       >
                         Khóa
                       </button>

@@ -134,3 +134,89 @@ def test_notification_list_and_read(client_a, user, other):
     sender.delete(f"/api/v1/users/friends/requests/{sent[0]['id']}/")
     assert client_a.post("/api/v1/notifications/read-all/").status_code == 200
     assert client_a.get("/api/v1/notifications/unread-count/").data["data"]["unread_count"] == 0
+
+
+def test_reply_to_message(user, other):
+    """BG_CHAT_01: trả lời một tin nhắn cụ thể; không trả lời được tin của cuộc trò chuyện khác."""
+    third = UserFactory()
+    befriend(user, other)
+    befriend(user, third)
+    a, b = auth_client(user), auth_client(other)
+    cid = a.post("/api/v1/chat/conversations/direct/", {"user_id": str(other.id)}, format="json").data["data"]["id"]
+    original = a.post(f"/api/v1/chat/conversations/{cid}/messages/", {"content": "Họp lúc 8h nhé"}, format="json")
+    original_id = original.data["data"]["id"]
+    r = b.post(
+        f"/api/v1/chat/conversations/{cid}/messages/",
+        {"content": "Ok bạn", "reply_to_id": original_id},
+        format="json",
+    )
+    assert r.status_code == 201
+    assert r.data["data"]["reply_to"] == {
+        "id": original_id,
+        "sender_id": str(user.id),
+        "content": "Họp lúc 8h nhé",
+        "file_type": "",
+    }
+    history = a.get(f"/api/v1/chat/conversations/{cid}/messages/").data["data"]["results"]
+    assert history[0]["reply_to"]["id"] == original_id and history[1]["reply_to"] is None
+
+    other_cid = a.post("/api/v1/chat/conversations/direct/", {"user_id": str(third.id)}, format="json").data["data"][
+        "id"
+    ]
+    bad = a.post(
+        f"/api/v1/chat/conversations/{other_cid}/messages/",
+        {"content": "x", "reply_to_id": original_id},
+        format="json",
+    )
+    assert bad.status_code == 404
+
+
+def test_reply_over_websocket(user, other):
+    befriend(user, other)
+    a = auth_client(user)
+    cid = a.post("/api/v1/chat/conversations/direct/", {"user_id": str(other.id)}, format="json").data["data"]["id"]
+    original_id = a.post(f"/api/v1/chat/conversations/{cid}/messages/", {"content": "Câu hỏi"}, format="json").data[
+        "data"
+    ]["id"]
+    token_b, _ = issue_tokens(other)
+
+    async def scenario():
+        ws = WebsocketCommunicator(application, f"/ws/chat/?token={token_b}")
+        assert (await ws.connect())[0]
+        await ws.send_json_to(
+            {"type": "message.send", "conversation_id": cid, "content": "Trả lời", "reply_to_id": original_id}
+        )
+        msg = await ws.receive_json_from(timeout=3)
+        await ws.send_json_to({"type": "message.send", "conversation_id": cid, "content": "x", "reply_to_id": "abc"})
+        err = await ws.receive_json_from(timeout=3)
+        await ws.disconnect()
+        return msg, err
+
+    msg, err = async_to_sync(scenario)()
+    assert msg["type"] == "message.new" and msg["data"]["reply_to"]["content"] == "Câu hỏi"
+    assert err["type"] == "error"
+
+
+def test_rename_and_change_group_chat_avatar(user, other, settings):
+    """UPDATE_CHAT_01: đổi tên và ảnh nhóm chat sau khi tạo; chat 1-1 không đổi được."""
+    third = UserFactory()
+    befriend(user, other)
+    befriend(user, third)
+    a, b = auth_client(user), auth_client(other)
+    cid = a.post(
+        "/api/v1/chat/conversations/group/",
+        {"title": "Cũ", "member_ids": [str(other.id), str(third.id)]},
+        format="json",
+    ).data["data"]["id"]
+    avatar = settings.MEDIA_PUBLIC_BASE_URL + "/avatars/nhom.webp"
+    r = b.patch(f"/api/v1/chat/conversations/{cid}/", {"title": "Nhóm đồ án", "avatar_url": avatar}, format="json")
+    assert r.status_code == 200
+    assert r.data["data"]["title"] == "Nhóm đồ án" and r.data["data"]["avatar_url"] == avatar
+    assert a.get("/api/v1/chat/conversations/").data["data"][0]["title"] == "Nhóm đồ án"
+    assert b.patch(f"/api/v1/chat/conversations/{cid}/", {"title": "   "}, format="json").status_code == 400
+    bad = b.patch(f"/api/v1/chat/conversations/{cid}/", {"avatar_url": "https://evil.com/x.png"}, format="json")
+    assert bad.status_code == 400
+    outsider = auth_client(UserFactory())
+    assert outsider.patch(f"/api/v1/chat/conversations/{cid}/", {"title": "Hack"}, format="json").status_code == 403
+    direct = a.post("/api/v1/chat/conversations/direct/", {"user_id": str(other.id)}, format="json").data["data"]["id"]
+    assert a.patch(f"/api/v1/chat/conversations/{direct}/", {"title": "x"}, format="json").status_code == 400

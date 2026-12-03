@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { X, Loader2 } from 'lucide-react';
 import clsx from 'clsx';
@@ -24,28 +24,49 @@ export function Logo({ className }) {
   );
 }
 
-/** Ảnh vừa tải lên có thể chưa sẵn sàng (Celery đang nén WebP) -> thử tải lại vài lần. */
-export function RetryImage({ src, alt = '', className, ...rest }) {
+// BG_MEDIA_01: trước đây chỉ thử lại 6 lần x 1,2 giây (~7 giây) rồi bỏ cuộc vĩnh viễn.
+// Nay thử lại giãn dần, tổng khoảng 30 giây.
+const RETRY_DELAYS_MS = [1000, 2000, 3000, 5000, 8000, 12000];
+
+/** Ảnh có thể chưa sẵn sàng hoặc mạng chập chờn -> thử tải lại giãn dần, hết lượt thì hiện `fallback`. */
+export function RetryImage({ src, alt = '', className, style, fallback, ...rest }) {
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
+  const timer = useRef(null);
   useEffect(() => {
     setAttempt(0);
     setFailed(false);
+    return () => clearTimeout(timer.current);
   }, [src]);
   if (!src) return null;
   const url = attempt ? `${src}${src.includes('?') ? '&' : '?'}r=${attempt}` : src;
-  if (failed) return <div className={clsx('bg-ink-50', className)} aria-label="Ảnh đang được xử lý" />;
+  if (failed) {
+    return (
+      fallback ?? (
+        <div
+          className={clsx('bg-ink-50', className)}
+          style={style}
+          role="img"
+          aria-label="Không tải được ảnh"
+        />
+      )
+    );
+  }
   return (
     <img
       src={url}
       alt={alt}
       loading="lazy"
       className={className}
-      onError={() => {
-        if (attempt < 6) setTimeout(() => setAttempt((a) => a + 1), 1200);
-        else setFailed(true);
-      }}
+      style={style}
       {...rest}
+      onError={() => {
+        if (attempt < RETRY_DELAYS_MS.length) {
+          timer.current = setTimeout(() => setAttempt((a) => a + 1), RETRY_DELAYS_MS[attempt]);
+        } else {
+          setFailed(true);
+        }
+      }}
     />
   );
 }
@@ -59,6 +80,14 @@ export function Avatar({ user, size = 40, showOnline = false, className }) {
     .map((w) => w[0])
     .join('')
     .toUpperCase();
+  const initialsBadge = (
+    <span
+      className="flex h-full w-full items-center justify-center rounded-full bg-ink-100 font-semibold text-ink"
+      style={{ fontSize: size * 0.38 }}
+    >
+      {initials}
+    </span>
+  );
   return (
     <span className={clsx('relative inline-flex shrink-0', className)} style={{ width: size, height: size }}>
       {user?.avatar_url ? (
@@ -66,14 +95,10 @@ export function Avatar({ user, size = 40, showOnline = false, className }) {
           src={user.avatar_url}
           alt={user.full_name}
           className="h-full w-full rounded-full object-cover"
+          fallback={initialsBadge}
         />
       ) : (
-        <span
-          className="flex h-full w-full items-center justify-center rounded-full bg-ink-100 font-semibold text-ink"
-          style={{ fontSize: size * 0.38 }}
-        >
-          {initials}
-        </span>
+        initialsBadge
       )}
       {showOnline && online && (
         <span

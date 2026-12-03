@@ -86,6 +86,7 @@ export const groupApi = {
 export const chatApi = {
   conversations: () => get('/chat/conversations/'),
   conversation: (id) => get(`/chat/conversations/${id}/`),
+  updateConversation: (id, body) => patch(`/chat/conversations/${id}/`, body),
   direct: (userId) => post('/chat/conversations/direct/', { user_id: userId }),
   createGroup: (title, memberIds) => post('/chat/conversations/group/', { title, member_ids: memberIds }),
   addMembers: (id, userIds) => post(`/chat/conversations/${id}/members/`, { user_ids: userIds }),
