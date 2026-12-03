@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => {
         '/ws': { target: target.replace(/^http/, 'ws'), ws: true },
       },
     },
-    build: { sourcemap: true, chunkSizeWarningLimit: 900 },
+    build: { sourcemap: false, chunkSizeWarningLimit: 900 },
     test: {
       environment: 'jsdom',
       globals: true,
