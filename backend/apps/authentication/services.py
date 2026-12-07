@@ -4,6 +4,7 @@ Phân hệ khác chỉ được gọi qua module này, không import models.
 """
 
 import logging
+import re
 from datetime import timedelta
 
 from django.conf import settings
@@ -44,9 +45,14 @@ def _send_otp(purpose, email):
 @transaction.atomic
 def register(email, password, full_name, birth_date=None):
     email = email.strip().lower()
-    full_name = sanitize_text(full_name, 100)
+    full_name = re.sub(r"\s+", " ", sanitize_text(full_name, 100)).strip()
     if not full_name:
         raise ServiceError("Họ tên không được để trống", errors={"full_name": ["Bắt buộc"]})
+    if len(full_name) < 2 or not all(ch.isalpha() or ch == " " for ch in full_name):
+        raise ServiceError(
+            "Họ tên chỉ được chứa chữ cái và khoảng trắng (tối thiểu 2 ký tự)",
+            errors={"full_name": ["Họ tên không hợp lệ"]},
+        )
     existing = User.objects.filter(email=email).first()
     if existing and existing.email_verified:
         raise ServiceError("Email đã được sử dụng", errors={"email": ["Email đã tồn tại"]}, code="EMAIL_EXISTS")

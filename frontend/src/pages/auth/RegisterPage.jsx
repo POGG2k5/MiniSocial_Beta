@@ -41,9 +41,9 @@ export default function RegisterPage() {
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const strong = RULES.every((r) => r.test(form.password));
 
-  // Validate tên: không được chỉ toàn space
-  const fullNameTrimmed = form.full_name.trim();
-  const isNameValid = fullNameTrimmed.length > 0;
+  // Validate tên: chuẩn hóa khoảng trắng, chỉ cho phép chữ cái (Unicode) và 1 dấu cách giữa các từ
+  const fullNameTrimmed = form.full_name.replace(/\s+/g, ' ').trim();
+  const isNameValid = fullNameTrimmed.length >= 2 && /^[\p{L}]+(?:\s[\p{L}]+)*$/u.test(fullNameTrimmed);
 
   // Validate email
   const isEmailValid = isValidEmail(form.email.trim());
@@ -78,7 +78,7 @@ export default function RegisterPage() {
           e.preventDefault();
           setError('');
           if (!isNameValid) {
-            setError('Họ và tên không được để trống hoặc chỉ chứa khoảng trắng.');
+            setError('Họ và tên chỉ được chứa chữ cái (tối thiểu 2 ký tự) và không chứa nhiều khoảng trắng liên tiếp.');
             return;
           }
           if (!isEmailValid) {
