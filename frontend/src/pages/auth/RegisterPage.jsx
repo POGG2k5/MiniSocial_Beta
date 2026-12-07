@@ -96,14 +96,16 @@ export default function RegisterPage() {
             id="full_name"
             className="input"
             value={form.full_name}
-            onChange={set('full_name')}
+            onChange={(e) =>
+              setForm({ ...form, full_name: e.target.value.replace(/^\s+/, '').replace(/\s{2,}/g, ' ') })
+            }
             required
             maxLength={100}
             autoComplete="name"
             placeholder="Nhập họ và tên thật của bạn"
           />
           {form.full_name.length > 0 && !isNameValid && (
-            <p className="mt-1 text-xs text-danger">Tên không được chỉ chứa khoảng trắng.</p>
+            <p className="mt-1 text-xs text-danger">Họ và tên chỉ được chứa chữ cái (tối thiểu 2 ký tự).</p>
           )}
         </div>
         <div>
