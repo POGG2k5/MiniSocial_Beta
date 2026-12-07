@@ -94,12 +94,15 @@ def request_otp(email, purpose):
         if user.email_verified:
             raise ServiceError("Tài khoản đã được kích hoạt, hãy đăng nhập.", code="ALREADY_VERIFIED")
         return _send_otp(purpose, email)
-    if user and user.is_active and (user.email_verified or purpose == otp.PURPOSE_RESET):
-        return _send_otp(purpose, email)
-    # Vẫn áp cooldown để không lộ thông tin qua thời gian phản hồi
-    if otp.cooldown_remaining(purpose, email):
-        otp.create_otp(purpose, email)
-    return None
+    if not user:
+        raise NotFound("Email này chưa từng đăng ký tài khoản")
+    if not user.is_active:
+        raise ServiceError("Tài khoản đã bị khóa do vi phạm tiêu chuẩn cộng đồng.", 403, "ACCOUNT_BANNED")
+    if purpose == otp.PURPOSE_LOGIN and not user.email_verified:
+        raise ServiceError(
+            "Tài khoản chưa kích hoạt. Vui lòng nhập mã OTP đã gửi tới email.", 403, "EMAIL_NOT_VERIFIED"
+        )
+    return _send_otp(purpose, email)
 
 
 # ------------------------------------------------------------------ Đăng nhập (UC-02, UC-03)
