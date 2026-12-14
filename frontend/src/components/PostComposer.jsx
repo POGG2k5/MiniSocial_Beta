@@ -78,7 +78,7 @@ export default function PostComposer({ groupId, invalidateKeys = [['feed']] }) {
               : `${user?.full_name?.split(' ').pop() || 'Bạn'} ơi, bạn đang nghĩ gì?`
           }
           className="min-h-[72px] flex-1 resize-none border-0 bg-transparent text-[15px] placeholder:text-muted focus:outline-none"
-          maxLength={10000}
+          maxLength={1000}
           aria-label="Nội dung bài viết"
         />
       </div>

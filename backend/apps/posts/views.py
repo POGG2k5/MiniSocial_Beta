@@ -11,14 +11,14 @@ from .models import Post
 
 
 class PostCreateSerializer(serializers.Serializer):
-    content = serializers.CharField(required=False, allow_blank=True, max_length=10000)
+    content = serializers.CharField(required=False, allow_blank=True, max_length=1000, trim_whitespace=False)
     privacy = serializers.ChoiceField(choices=Post.Privacy.choices, required=False, default=Post.Privacy.PUBLIC)
     group_id = serializers.UUIDField(required=False, allow_null=True)
     files = serializers.ListField(child=serializers.FileField(), required=False)
 
 
 class PostUpdateSerializer(serializers.Serializer):
-    content = serializers.CharField(required=False, allow_blank=True, max_length=10000)
+    content = serializers.CharField(required=False, allow_blank=True, max_length=1000, trim_whitespace=False)
     privacy = serializers.ChoiceField(choices=Post.Privacy.choices, required=False)
 
 
