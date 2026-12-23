@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Lock, Globe2, UsersRound, Search } from 'lucide-react';
 import { groupApi } from '../api/endpoints';
-import { EmptyState, Modal, PageLoader, RetryImage, Tabs } from '../components/ui';
+import { EmptyState, ErrorState, Modal, PageLoader, RetryImage, Tabs } from '../components/ui';
 import { useDebounced } from '../hooks/useDebounced';
 import { errorMessage } from '../lib/errors';
 import { toast } from '../store/toast';
@@ -117,6 +117,9 @@ export default function GroupsPage() {
         </div>
       </div>
       {groups.isLoading && <PageLoader />}
+      {groups.isError && (
+        <ErrorState error={groups.error} onRetry={groups.refetch} title="Không tải được danh sách nhóm" />
+      )}
       {groups.isSuccess && groups.data.length === 0 && (
         <EmptyState
           icon={UsersRound}
