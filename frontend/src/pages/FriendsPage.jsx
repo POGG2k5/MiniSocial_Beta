@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Users } from 'lucide-react';
 import { userApi } from '../api/endpoints';
 import FriendButton from '../components/FriendButton';
-import { Avatar, EmptyState, PageLoader, Tabs, UserLink } from '../components/ui';
+import { Avatar, EmptyState, ErrorState, PageLoader, Tabs, UserLink } from '../components/ui';
 import { errorMessage } from '../lib/errors';
 import { mutualLabel, timeAgo } from '../lib/format';
 import { toast } from '../store/toast';
@@ -74,6 +74,11 @@ export default function FriendsPage() {
           />
         </div>
         {current.isLoading && <PageLoader />}
+        {current.isError && (
+          <div className="p-4">
+            <ErrorState error={current.error} onRetry={current.refetch} />
+          </div>
+        )}
         <ul className="divide-y divide-line">
           {tab === 'received' &&
             (received.data || []).map((r) => (
