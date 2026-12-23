@@ -2,12 +2,12 @@
 
 import uuid
 
-from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
 from apps.users import services as user_services
 from common.exceptions import NotFound, PermissionDenied, ServiceError
+from common.media import is_internal_media_url
 from common.realtime import push_to_users
 from common.text import sanitize_text
 
@@ -152,7 +152,7 @@ def update_group_chat(user, conversation_id, data):
         fields.append("title")
     if "avatar_url" in data:
         url = (data["avatar_url"] or "").strip()
-        if url and not url.startswith(settings.MEDIA_PUBLIC_BASE_URL):
+        if url and not is_internal_media_url(url):
             raise ServiceError("Ảnh phải được tải lên qua hệ thống", errors={"avatar_url": ["URL không hợp lệ"]})
         conv.avatar_url = url
         fields.append("avatar_url")
@@ -230,7 +230,7 @@ def send_message(user, conversation_id, content="", file_url="", file_type="", c
     m = assert_member(user, conversation_id)
     content = sanitize_text(content, 5000)
     file_url = (file_url or "").strip()
-    if file_url and not file_url.startswith(settings.MEDIA_PUBLIC_BASE_URL):
+    if file_url and not is_internal_media_url(file_url):
         raise ServiceError("Tệp đính kèm không hợp lệ")
     if not content and not file_url:
         raise ServiceError("Tin nhắn trống")
