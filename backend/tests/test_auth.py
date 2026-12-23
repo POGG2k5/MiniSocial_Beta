@@ -173,3 +173,18 @@ def test_resend_email_real_call(settings):
 def test_health(api):
     r = api.get("/api/health/")
     assert r.status_code == 200 and r.json()["checks"]["redis"] == "ok"
+
+
+def test_register_rejects_future_birth_date(api, mail):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    tomorrow = timezone.localdate() + timedelta(days=1)
+    r = api.post(
+        "/api/v1/auth/register/",
+        {"email": "f@test.vn", "password": PASSWORD, "full_name": "Phúc", "birth_date": str(tomorrow)},
+        format="json",
+    )
+    assert r.status_code == 400 and "birth_date" in r.data["errors"]
+    mail.assert_not_called()
