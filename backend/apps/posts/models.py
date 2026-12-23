@@ -58,10 +58,22 @@ class Comment(BaseModel):
 
 
 class Like(BaseModel):
-    """Bảng 8 - likes: UNIQUE(post, user) bảo đảm mỗi người chỉ thích 1 lần."""
+    """
+    Bảng 8 - likes: UNIQUE(post, user) bảo đảm mỗi người chỉ bày tỏ 1 cảm xúc với 1 bài viết.
+    reaction: loại cảm xúc (Thích, Yêu thích, Haha, Wow, Buồn, Phẫn nộ); likes_count của bài đếm mọi loại.
+    """
+
+    class Reaction(models.TextChoices):
+        LIKE = "LIKE", "Thích"
+        LOVE = "LOVE", "Yêu thích"
+        HAHA = "HAHA", "Haha"
+        WOW = "WOW", "Wow"
+        SAD = "SAD", "Buồn"
+        ANGRY = "ANGRY", "Phẫn nộ"
 
     post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="likes")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="likes")
+    reaction = models.CharField(max_length=10, choices=Reaction.choices, default=Reaction.LIKE)
 
     class Meta:
         db_table = "likes"
