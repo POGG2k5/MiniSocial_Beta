@@ -31,8 +31,11 @@ vi.mock('../api/endpoints', () => ({
     ),
     comment: vi.fn(() => Promise.resolve({})),
     deleteComment: vi.fn(() => Promise.resolve({})),
-    like: vi.fn(() => Promise.resolve({ is_liked: true, likes_count: 1 })),
-    likers: vi.fn(() => Promise.resolve([{ id: 'u2', full_name: 'Trần Bình' }])),
+    react: vi.fn((_id, reaction) =>
+      Promise.resolve({ is_liked: true, likes_count: 4, my_reaction: reaction, top_reactions: [reaction] }),
+    ),
+    likeComment: vi.fn(() => Promise.resolve({ is_liked: true, likes_count: 1 })),
+    likers: vi.fn(() => Promise.resolve([{ id: 'u2', full_name: 'Trần Bình', reaction: 'HAHA' }])),
     detail: vi.fn(),
   },
 }));
@@ -85,15 +88,28 @@ describe('PostCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Xem ảnh 1' }));
     const aside = screen.getByRole('complementary', { name: 'Bài viết' });
     fireEvent.click(within(aside).getByRole('button', { name: 'Thích' }));
-    await waitFor(() => expect(postApi.like).toHaveBeenCalledWith('p1'));
+    await waitFor(() => expect(postApi.react).toHaveBeenCalledWith('p1', 'LIKE'));
     expect(screen.getAllByRole('button', { name: 'Thích', pressed: true })).toHaveLength(2);
+  });
+
+  it('mở thanh cảm xúc bằng phím ↑ và chọn Haha', async () => {
+    renderCard();
+    const like = screen.getByRole('button', { name: 'Thích' });
+    fireEvent.keyDown(like, { key: 'ArrowUp' });
+    const bar = screen.getByRole('toolbar', { name: 'Chọn cảm xúc' });
+    fireEvent.click(within(bar).getByRole('button', { name: 'Haha' }));
+    expect(screen.queryByRole('toolbar')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Haha', pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /4 lượt thích/ })).toBeInTheDocument();
+    await waitFor(() => expect(postApi.react).toHaveBeenCalledWith('p1', 'HAHA'));
   });
 
   it('bấm vào số lượt thích hiện danh sách người đã thích', async () => {
     renderCard();
     fireEvent.click(screen.getByRole('button', { name: '3 lượt thích' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Người đã thích' });
+    const dialog = await screen.findByRole('dialog', { name: 'Cảm xúc về bài viết' });
     expect(await within(dialog).findByText('Trần Bình')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Haha')).toBeInTheDocument();
     expect(postApi.likers).toHaveBeenCalledWith('p1');
   });
 });
