@@ -20,7 +20,7 @@ import {
 } from '../components/ui';
 import { useCursorList } from '../hooks/useCursorList';
 import { errorMessage } from '../lib/errors';
-import { mutualLabel, timeAgo } from '../lib/format';
+import { mutualLabel, timeAgo, todayISO } from '../lib/format';
 import { useAuth } from '../store/auth';
 import { toast } from '../store/toast';
 
@@ -75,7 +75,13 @@ function EditProfile({ profile, open, onClose }) {
         </div>
         <div>
           <label className="label">Ngày sinh</label>
-          <input type="date" className="input" value={form.birth_date} onChange={set('birth_date')} />
+          <input
+            type="date"
+            className="input"
+            max={todayISO()}
+            value={form.birth_date}
+            onChange={set('birth_date')}
+          />
         </div>
         <button className="btn-primary w-full" disabled={m.isPending}>
           Lưu hồ sơ
