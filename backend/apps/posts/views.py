@@ -15,6 +15,7 @@ class PostCreateSerializer(serializers.Serializer):
     privacy = serializers.ChoiceField(choices=Post.Privacy.choices, required=False, default=Post.Privacy.PUBLIC)
     group_id = serializers.UUIDField(required=False, allow_null=True)
     files = serializers.ListField(child=serializers.FileField(), required=False)
+    tagged_user_ids = serializers.ListField(child=serializers.UUIDField(), required=False, max_length=20)
 
 
 class PostUpdateSerializer(serializers.Serializer):
@@ -75,16 +76,21 @@ class FeedView(APIView):
 
 
 class PostCreateView(APIView):
-    """UC-11: đăng bài (multipart: content, privacy, group_id, files[] <= 10 tệp, mỗi tệp <= 10MB)."""
+    """
+    UC-11: đăng bài (multipart: content, privacy, group_id, files[] <= 10 tệp, mỗi tệp <= 10MB,
+    tagged_user_ids[] <= 20 bạn bè được gắn thẻ).
+    """
 
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     @extend_schema(request={"multipart/form-data": PostCreateSerializer})
     def post(self, request):
         data = request.data
-        s = PostCreateSerializer(
-            data={k: data.get(k) for k in ("content", "privacy", "group_id") if data.get(k) not in (None, "")}
-        )
+        fields = {k: data.get(k) for k in ("content", "privacy", "group_id") if data.get(k) not in (None, "")}
+        tagged = data.getlist("tagged_user_ids") if hasattr(data, "getlist") else data.get("tagged_user_ids")
+        if tagged:
+            fields["tagged_user_ids"] = tagged
+        s = PostCreateSerializer(data=fields)
         s.is_valid(raise_exception=True)
         files = request.FILES.getlist("files")
         post = services.create_post(request.user, files=files, **s.validated_data)

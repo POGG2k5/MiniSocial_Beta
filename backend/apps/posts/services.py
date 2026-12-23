@@ -19,10 +19,11 @@ from common.redis_client import get_redis
 from common.stats import count_per_day
 from common.text import sanitize_text
 
-from .models import Comment, CommentLike, Like, Post, Share
+from .models import Comment, CommentLike, Like, Post, PostTag, Share
 
 logger = logging.getLogger(__name__)
 MAX_CONTENT = 10000
+MAX_TAGS = 20
 
 
 def _is_admin(user):
@@ -43,9 +44,9 @@ def can_view(viewer, post):
         return group_services.can_view_posts(viewer.id, post.group_id)
     if post.privacy == Post.Privacy.PUBLIC:
         return True
-    if post.privacy == Post.Privacy.FRIENDS:
-        return user_services.are_friends(viewer.id, post.author_id)
-    return False
+    if post.privacy == Post.Privacy.FRIENDS and user_services.are_friends(viewer.id, post.author_id):
+        return True
+    return PostTag.objects.filter(post_id=post.id, user_id=viewer.id).exists()
 
 
 def get_visible_post(viewer, post_id):
@@ -61,7 +62,10 @@ def serialize_posts(posts, viewer):
     if not posts:
         return []
     ids = [p.id for p in posts]
-    users = user_services.get_user_summaries({p.author_id for p in posts})
+    tags = {}
+    for pid, uid in PostTag.objects.filter(post_id__in=ids).order_by("created_at").values_list("post_id", "user_id"):
+        tags.setdefault(str(pid), []).append(str(uid))
+    users = user_services.get_user_summaries({p.author_id for p in posts} | {u for t in tags.values() for u in t})
     media = media_services.media_for_posts(ids)
     groups = group_services.get_group_briefs({p.group_id for p in posts if p.group_id})
     my_reactions = reactions_of(viewer, ids)
@@ -77,6 +81,7 @@ def serialize_posts(posts, viewer):
                 "content": p.content,
                 "privacy": p.privacy,
                 "media": media.get(str(p.id), []),
+                "tagged": [users[u] for u in tags.get(str(p.id), []) if u in users],
                 "likes_count": p.likes_count,
                 "comments_count": p.comments_count,
                 "shares_count": p.shares_count,
@@ -98,8 +103,23 @@ def serialize_posts(posts, viewer):
 
 
 # ------------------------------------------------------------------ UC-11: Đăng bài
+def _validate_tags(author, tagged_user_ids, group_id):
+    ids = {str(u) for u in tagged_user_ids or []} - {str(author.id)}
+    if not ids:
+        return []
+    if group_id:
+        raise ServiceError("Không gắn thẻ được trong bài viết của nhóm")
+    if len(ids) > MAX_TAGS:
+        raise ServiceError(f"Chỉ gắn thẻ được tối đa {MAX_TAGS} người")
+    if not ids <= user_services.get_friend_ids(author.id):
+        raise ServiceError(
+            "Chỉ gắn thẻ được bạn bè của bạn", errors={"tagged_user_ids": ["Có người không phải bạn bè"]}
+        )
+    return sorted(ids)
+
+
 @transaction.atomic
-def create_post(author, content="", privacy=Post.Privacy.PUBLIC, group_id=None, files=None):
+def create_post(author, content="", privacy=Post.Privacy.PUBLIC, group_id=None, files=None, tagged_user_ids=None):
     files = files or []
     content = sanitize_text(content, MAX_CONTENT)
     if not content and not files:
@@ -107,6 +127,7 @@ def create_post(author, content="", privacy=Post.Privacy.PUBLIC, group_id=None, 
     if privacy not in Post.Privacy.values:
         raise ServiceError("Quyền riêng tư không hợp lệ")
     validated = media_services.validate_many(files) if files else []
+    tagged = _validate_tags(author, tagged_user_ids, group_id)
     if group_id and not group_services.can_post(author.id, group_id):
         raise PermissionDenied("Bạn cần là thành viên của nhóm để đăng bài")
     flagged_words = badwords.find_badwords(content)
@@ -119,6 +140,10 @@ def create_post(author, content="", privacy=Post.Privacy.PUBLIC, group_id=None, 
     )
     if files:
         media_services.attach_post_media(post.id, files, validated)
+    if tagged:
+        PostTag.objects.bulk_create([PostTag(post=post, user_id=uid) for uid in tagged])
+        if not flagged_words:
+            events.publish(events.POST_TAGGED, post_id=str(post.id), actor_id=str(author.id), recipient_ids=tagged)
     events.publish(
         events.POST_CREATED,
         post_id=str(post.id),
