@@ -109,3 +109,13 @@ def test_mutual_friend_counts_in_suggestions_search_and_profile(user, other):
     assert client.get(f"/api/v1/users/{target.id}/").data["data"]["mutual_friends_count"] == 2
     assert "mutual_friends_count" not in client.get(f"/api/v1/users/{user.id}/").data["data"]
     assert services.mutual_friend_counts(user.id, [other.id])[str(other.id)] == 0
+
+
+def test_mutual_friend_counts_when_candidates_are_friends_of_each_other(user):
+    """Hai ứng viên A, B đều là bạn của user và là bạn của nhau: mỗi người có đúng 1 bạn chung (người kia)."""
+    a, b = UserFactory(), UserFactory()
+    befriend(user, a)
+    befriend(user, b)
+    befriend(a, b)
+    counts = services.mutual_friend_counts(user.id, [a.id, b.id])
+    assert counts == {str(a.id): 1, str(b.id): 1}
