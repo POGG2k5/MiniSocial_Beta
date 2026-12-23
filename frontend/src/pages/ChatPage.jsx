@@ -21,6 +21,7 @@ import Lightbox from '../components/Lightbox';
 import { Avatar, EmptyState, Modal, PageLoader, RetryImage, Spinner } from '../components/ui';
 import { useCursorList } from '../hooks/useCursorList';
 import { errorMessage } from '../lib/errors';
+import { IMAGE_ACCEPT, MEDIA_ACCEPT, uploadError } from '../lib/files';
 import { clockTime, timeAgo } from '../lib/format';
 import { useAuth } from '../store/auth';
 import { useRealtime } from '../store/realtime';
@@ -67,6 +68,8 @@ function EditGroupChat({ conv, open, onClose }) {
   });
   const pick = async (file) => {
     if (!file) return;
+    const err = uploadError(file);
+    if (err) return toast.error(err);
     setUploading(true);
     try {
       const res = await mediaApi.upload(file, 'avatar');
@@ -91,7 +94,7 @@ function EditGroupChat({ conv, open, onClose }) {
           <input
             ref={fileRef}
             type="file"
-            accept="image/*"
+            accept={IMAGE_ACCEPT}
             className="hidden"
             onChange={(e) => {
               pick(e.target.files?.[0]);
@@ -416,6 +419,8 @@ function Conversation({ id }) {
 
   const attach = async (file) => {
     if (!file) return;
+    const err = uploadError(file, { allowVideo: true });
+    if (err) return toast.error(err);
     setUploading(true);
     try {
       const res = await mediaApi.upload(file, 'chat');
@@ -625,7 +630,7 @@ function Conversation({ id }) {
         <input
           ref={fileRef}
           type="file"
-          accept="image/*,video/mp4,video/webm"
+          accept={MEDIA_ACCEPT}
           className="hidden"
           onChange={(e) => {
             attach(e.target.files?.[0]);
