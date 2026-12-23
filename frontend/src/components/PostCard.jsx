@@ -273,6 +273,96 @@ export default function PostCard({ post: initial, queryKeys = [['feed']] }) {
 
   if (post._deleted) return null;
   const PrivacyIcon = PRIVACY_ICON[post.privacy] || Globe2;
+  const byline = (
+    <>
+      <Link to={`/u/${post.author?.id}`}>
+        <Avatar user={post.author} showOnline />
+      </Link>
+      <div className="min-w-0 flex-1">
+        <div className="text-[15px] leading-snug">
+          <UserLink user={post.author} />
+          {post.group && (
+            <>
+              <span className="text-muted"> trong </span>
+              <Link to={`/groups/${post.group.id}`} className="font-semibold hover:underline">
+                {post.group.name}
+              </Link>
+            </>
+          )}
+        </div>
+        <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
+          <Link to={`/posts/${post.id}`} className="hover:underline">
+            {timeAgo(post.created_at)}
+          </Link>
+          {post.is_edited && <span>(đã sửa)</span>}
+          {!post.group && <PrivacyIcon className="h-3.5 w-3.5" aria-label={PRIVACY_LABEL[post.privacy]} />}
+          {post.is_pinned && <Pin className="h-3.5 w-3.5 text-amber-600" aria-label="Đã ghim" />}
+        </div>
+      </div>
+    </>
+  );
+  const statsAndActions = (
+    <>
+      <div className="flex items-center justify-between px-4 py-2 text-xs text-muted">
+        <span>
+          {post.likes_count > 0 && (
+            <button className="hover:underline" onClick={() => setShowLikers(true)}>
+              {compactNumber(post.likes_count)} lượt thích
+            </button>
+          )}
+        </span>
+        <span className="flex gap-3">
+          {post.comments_count > 0 && (
+            <button className="hover:underline" onClick={() => setShowComments(true)}>
+              {compactNumber(post.comments_count)} bình luận
+            </button>
+          )}
+          {post.shares_count > 0 && <span>{compactNumber(post.shares_count)} chia sẻ</span>}
+        </span>
+      </div>
+
+      <div className="mx-4 grid grid-cols-3 border-t border-line py-1">
+        <button
+          className={clsx(
+            'btn rounded-lg font-medium hover:bg-paper',
+            post.is_liked ? 'text-danger' : 'text-muted',
+          )}
+          onClick={() => like.mutate()}
+          aria-pressed={post.is_liked}
+        >
+          <Heart className={clsx('h-[18px] w-[18px]', post.is_liked && 'fill-current')} /> Thích
+        </button>
+        <button
+          className="btn rounded-lg font-medium text-muted hover:bg-paper"
+          onClick={() => setShowComments(!showComments)}
+        >
+          <MessageCircle className="h-[18px] w-[18px]" /> Bình luận
+        </button>
+        <button
+          className="btn rounded-lg font-medium text-muted hover:bg-paper disabled:opacity-40"
+          onClick={() => setSharing(true)}
+          disabled={post.privacy !== 'PUBLIC' || !!post.group}
+          title={post.privacy !== 'PUBLIC' || post.group ? 'Chỉ chia sẻ được bài viết công khai' : undefined}
+        >
+          <Share2 className="h-[18px] w-[18px]" /> Chia sẻ
+        </button>
+      </div>
+    </>
+  );
+  const onCommentCount = (d) => setPost((p) => ({ ...p, comments_count: p.comments_count + d }));
+  // Chế độ xem ảnh kiểu Facebook: ảnh bên trái, bài viết + bình luận bên phải (màn hình rộng).
+  const viewerAside = (
+    <>
+      <div className="flex items-start gap-3 border-b border-line px-4 py-4">{byline}</div>
+      {post.content && (
+        <div className="px-4 pt-3">
+          <PostText key={post.content} text={post.content} />
+        </div>
+      )}
+      {statsAndActions}
+      <CommentThread postId={post.id} onCountChange={onCommentCount} />
+    </>
+  );
 
   return (
     <article className="card overflow-hidden">
@@ -283,30 +373,7 @@ export default function PostCard({ post: initial, queryKeys = [['feed']] }) {
         </div>
       )}
       <header className="flex items-start gap-3 px-4 pt-4">
-        <Link to={`/u/${post.author?.id}`}>
-          <Avatar user={post.author} showOnline />
-        </Link>
-        <div className="min-w-0 flex-1">
-          <div className="text-[15px] leading-snug">
-            <UserLink user={post.author} />
-            {post.group && (
-              <>
-                <span className="text-muted"> trong </span>
-                <Link to={`/groups/${post.group.id}`} className="font-semibold hover:underline">
-                  {post.group.name}
-                </Link>
-              </>
-            )}
-          </div>
-          <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
-            <Link to={`/posts/${post.id}`} className="hover:underline">
-              {timeAgo(post.created_at)}
-            </Link>
-            {post.is_edited && <span>(đã sửa)</span>}
-            {!post.group && <PrivacyIcon className="h-3.5 w-3.5" aria-label={PRIVACY_LABEL[post.privacy]} />}
-            {post.is_pinned && <Pin className="h-3.5 w-3.5 text-amber-600" aria-label="Đã ghim" />}
-          </div>
-        </div>
+        {byline}
         <Menu
           post={post}
           onEdit={() => setEditing(true)}
@@ -356,59 +423,18 @@ export default function PostCard({ post: initial, queryKeys = [['feed']] }) {
           });
         }}
       />
-      {viewer && <Lightbox items={viewer.items} startIndex={viewer.start} onClose={() => setViewer(null)} />}
-
-      <div className="flex items-center justify-between px-4 py-2 text-xs text-muted">
-        <span>
-          {post.likes_count > 0 && (
-            <button className="hover:underline" onClick={() => setShowLikers(true)}>
-              {compactNumber(post.likes_count)} lượt thích
-            </button>
-          )}
-        </span>
-        <span className="flex gap-3">
-          {post.comments_count > 0 && (
-            <button className="hover:underline" onClick={() => setShowComments(true)}>
-              {compactNumber(post.comments_count)} bình luận
-            </button>
-          )}
-          {post.shares_count > 0 && <span>{compactNumber(post.shares_count)} chia sẻ</span>}
-        </span>
-      </div>
-
-      <div className="mx-4 grid grid-cols-3 border-t border-line py-1">
-        <button
-          className={clsx(
-            'btn rounded-lg font-medium hover:bg-paper',
-            post.is_liked ? 'text-danger' : 'text-muted',
-          )}
-          onClick={() => like.mutate()}
-          aria-pressed={post.is_liked}
-        >
-          <Heart className={clsx('h-[18px] w-[18px]', post.is_liked && 'fill-current')} /> Thích
-        </button>
-        <button
-          className="btn rounded-lg font-medium text-muted hover:bg-paper"
-          onClick={() => setShowComments(!showComments)}
-        >
-          <MessageCircle className="h-[18px] w-[18px]" /> Bình luận
-        </button>
-        <button
-          className="btn rounded-lg font-medium text-muted hover:bg-paper disabled:opacity-40"
-          onClick={() => setSharing(true)}
-          disabled={post.privacy !== 'PUBLIC' || !!post.group}
-          title={post.privacy !== 'PUBLIC' || post.group ? 'Chỉ chia sẻ được bài viết công khai' : undefined}
-        >
-          <Share2 className="h-[18px] w-[18px]" /> Chia sẻ
-        </button>
-      </div>
-
-      {showComments && (
-        <CommentThread
-          postId={post.id}
-          onCountChange={(d) => setPost((p) => ({ ...p, comments_count: p.comments_count + d }))}
+      {viewer && (
+        <Lightbox
+          items={viewer.items}
+          startIndex={viewer.start}
+          onClose={() => setViewer(null)}
+          aside={viewerAside}
         />
       )}
+
+      {statsAndActions}
+
+      {showComments && <CommentThread postId={post.id} onCountChange={onCommentCount} />}
 
       <Modal open={sharing} onClose={() => setSharing(false)} title="Chia sẻ bài viết">
         <textarea
