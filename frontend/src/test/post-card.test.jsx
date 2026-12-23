@@ -37,6 +37,7 @@ vi.mock('../api/endpoints', () => ({
     likeComment: vi.fn(() => Promise.resolve({ is_liked: true, likes_count: 1 })),
     likers: vi.fn(() => Promise.resolve([{ id: 'u2', full_name: 'Trần Bình', reaction: 'HAHA' }])),
     detail: vi.fn(),
+    update: vi.fn((_id, body) => Promise.resolve({ ...body, id: 'p1' })),
   },
 }));
 
@@ -58,12 +59,12 @@ const post = {
   ],
 };
 
-function renderCard() {
+function renderCard(extra = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter future={ROUTER_FUTURE}>
-        <PostCard post={post} />
+        <PostCard post={{ ...post, ...extra }} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -122,5 +123,17 @@ describe('PostCard', () => {
     expect(await within(dialog).findByText('Trần Bình')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Haha')).toBeInTheDocument();
     expect(postApi.likers).toHaveBeenCalledWith('p1');
+  });
+
+  it('chủ bài viết sửa được quyền riêng tư', async () => {
+    renderCard({ can_edit: true, privacy: 'PUBLIC' });
+    fireEvent.click(screen.getByRole('button', { name: 'Tùy chọn bài viết' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Chỉnh sửa' }));
+    fireEvent.change(screen.getByLabelText('Ai có thể xem'), { target: { value: 'FRIENDS' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    await waitFor(() =>
+      expect(postApi.update).toHaveBeenCalledWith('p1', { content: 'Chuyến đi Đà Lạt', privacy: 'FRIENDS' }),
+    );
+    expect(await screen.findByLabelText('Bạn bè')).toBeInTheDocument();
   });
 });
