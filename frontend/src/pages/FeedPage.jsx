@@ -5,7 +5,7 @@ import { postApi, userApi } from '../api/endpoints';
 import FriendButton from '../components/FriendButton';
 import PostCard from '../components/PostCard';
 import PostComposer from '../components/PostComposer';
-import { Avatar, EmptyState, LoadMore, PageLoader, UserLink } from '../components/ui';
+import { Avatar, EmptyState, ErrorState, LoadMore, PageLoader, UserLink } from '../components/ui';
 import { useCursorList } from '../hooks/useCursorList';
 import { mutualLabel } from '../lib/format';
 
@@ -42,6 +42,9 @@ export default function FeedPage() {
     <div className="mx-auto max-w-[640px] space-y-4">
       <PostComposer />
       {feed.isLoading && <PageLoader />}
+      {feed.isError && !feed.data && (
+        <ErrorState error={feed.error} onRetry={feed.refetch} title="Không tải được bảng tin" />
+      )}
       {feed.firstPage && hasFriends === false && (
         <EmptyState
           icon={UserPlus}
