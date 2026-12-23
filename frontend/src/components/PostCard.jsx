@@ -202,6 +202,7 @@ export default function PostCard({ post: initial, queryKeys = [['feed']], defaul
   const [showComments, setShowComments] = useState(defaultShowComments);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(initial.content);
+  const [draftPrivacy, setDraftPrivacy] = useState(initial.privacy);
   const [sharing, setSharing] = useState(false);
   const [shareText, setShareText] = useState('');
   const [report, setReport] = useState(null);
@@ -240,11 +241,15 @@ export default function PostCard({ post: initial, queryKeys = [['feed']], defaul
     },
   });
   const update = useMutation({
-    mutationFn: () => postApi.update(post.id, { content: draft }),
+    mutationFn: () =>
+      postApi.update(post.id, post.group ? { content: draft } : { content: draft, privacy: draftPrivacy }),
     onSuccess: (p) => {
-      setPost(p);
+      const privacyChanged = p.privacy !== post.privacy;
+      setPost((old) => ({ ...old, ...p }));
       setEditing(false);
       toast.success('Đã cập nhật bài viết');
+      // Đổi quyền riêng tư thì bảng tin / dòng thời gian của người khác có thể thay đổi.
+      if (privacyChanged) refresh();
     },
     onError,
   });
@@ -379,7 +384,11 @@ export default function PostCard({ post: initial, queryKeys = [['feed']], defaul
         {byline}
         <Menu
           post={post}
-          onEdit={() => setEditing(true)}
+          onEdit={() => {
+            setDraft(post.content);
+            setDraftPrivacy(post.privacy);
+            setEditing(true);
+          }}
           onPin={() => pin.mutate()}
           onReport={() => setReport({ type: 'POST', id: post.id })}
           onDelete={async () => {
@@ -397,8 +406,27 @@ export default function PostCard({ post: initial, queryKeys = [['feed']], defaul
       <div className="px-4 py-3">
         {editing ? (
           <div className="space-y-2">
-            <textarea className="input min-h-24" value={draft} onChange={(e) => setDraft(e.target.value)} />
-            <div className="flex justify-end gap-2">
+            <textarea
+              className="input min-h-24"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              aria-label="Nội dung bài viết"
+            />
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {!post.group && (
+                <select
+                  value={draftPrivacy}
+                  onChange={(e) => setDraftPrivacy(e.target.value)}
+                  className="mr-auto rounded-lg border border-line bg-white px-2 py-2 text-sm"
+                  aria-label="Ai có thể xem"
+                >
+                  {Object.entries(PRIVACY_LABEL).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              )}
               <button className="btn-ghost" onClick={() => setEditing(false)}>
                 Hủy
               </button>
