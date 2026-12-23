@@ -9,6 +9,7 @@ urlpatterns = [
     path("user/<uuid:user_id>/shares/", views.UserSharesView.as_view(), name="user-shares"),
     path("group/<uuid:group_id>/", views.GroupPostsView.as_view(), name="group-posts"),
     path("comments/<uuid:comment_id>/", views.CommentDetailView.as_view(), name="comment-detail"),
+    path("comments/<uuid:comment_id>/like/", views.CommentLikeView.as_view(), name="comment-like"),
     path("<uuid:post_id>/", views.PostDetailView.as_view(), name="post-detail"),
     path("<uuid:post_id>/pin/", views.PinView.as_view(), name="post-pin"),
     path("<uuid:post_id>/like/", views.LikeView.as_view(), name="post-like"),

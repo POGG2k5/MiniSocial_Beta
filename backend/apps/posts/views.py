@@ -191,6 +191,15 @@ class CommentDetailView(APIView):
         return api_success({"removed": removed}, "Đã xóa bình luận")
 
 
+class CommentLikeView(APIView):
+    """Thích / bỏ thích bình luận (toggle)."""
+
+    @extend_schema(request=None)
+    def post(self, request, comment_id):
+        liked, count = services.toggle_comment_like(request.user, comment_id)
+        return api_success({"is_liked": liked, "likes_count": count})
+
+
 class ShareView(APIView):
     """UC-16: chia sẻ bài viết công khai lên trang cá nhân."""
 

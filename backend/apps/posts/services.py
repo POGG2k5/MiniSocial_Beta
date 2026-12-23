@@ -19,7 +19,7 @@ from common.redis_client import get_redis
 from common.stats import count_per_day
 from common.text import sanitize_text
 
-from .models import Comment, Like, Post, Share
+from .models import Comment, CommentLike, Like, Post, Share
 
 logger = logging.getLogger(__name__)
 MAX_CONTENT = 10000
@@ -328,6 +328,11 @@ def list_comments(user, post_id):
     blocked = user_services.get_blocked_ids(user.id)
     comments = list(Comment.objects.filter(post=post).exclude(user_id__in=blocked).order_by("created_at"))
     users = user_services.get_user_summaries({c.user_id for c in comments})
+    liked = set(
+        CommentLike.objects.filter(user=user, comment_id__in=[c.id for c in comments]).values_list(
+            "comment_id", flat=True
+        )
+    )
     nodes = {}
     for c in comments:
         nodes[str(c.id)] = {
@@ -336,6 +341,8 @@ def list_comments(user, post_id):
             "parent_id": str(c.parent_id) if c.parent_id else None,
             "content": c.content,
             "is_edited": c.is_edited,
+            "likes_count": c.likes_count,
+            "is_liked": c.id in liked,
             "can_edit": str(c.user_id) == str(user.id),
             "can_delete": str(c.user_id) == str(user.id) or str(post.author_id) == str(user.id) or _is_admin(user),
             "created_at": c.created_at.isoformat(),
@@ -393,6 +400,29 @@ def update_comment(user, comment_id, content):
     comment.is_edited = True
     comment.save()
     return comment
+
+
+@transaction.atomic
+def toggle_comment_like(user, comment_id):
+    """Thích / bỏ thích bình luận. Trả về (đã thích?, likes_count)."""
+    comment = Comment.objects.filter(id=comment_id).first()
+    if not comment:
+        raise NotFound("Không tìm thấy bình luận")
+    get_visible_post(user, comment.post_id)
+    if user_services.is_blocked(user.id, comment.user_id):
+        raise NotFound("Không tìm thấy bình luận")
+    deleted, _ = CommentLike.objects.filter(comment=comment, user=user).delete()
+    if deleted:
+        Comment.objects.filter(id=comment.id, likes_count__gt=0).update(likes_count=F("likes_count") - 1)
+    else:
+        try:
+            with transaction.atomic():
+                CommentLike.objects.create(comment=comment, user=user)
+            Comment.objects.filter(id=comment.id).update(likes_count=F("likes_count") + 1)
+        except IntegrityError:  # bấm đúp đồng thời: lượt kia đã tạo và đã cộng số đếm
+            pass
+    comment.refresh_from_db(fields=["likes_count"])
+    return not deleted, comment.likes_count
 
 
 def _delete_comment_tree(comment):
