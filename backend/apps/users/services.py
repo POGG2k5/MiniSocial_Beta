@@ -225,11 +225,24 @@ def suggestions(user, limit=10):
     friend_ids = get_friend_ids(user.id)
     pending = Friendship.objects.filter(Q(sender=user) | Q(receiver=user)).values_list("sender_id", "receiver_id")
     exclude = friend_ids | get_blocked_ids(user.id) | {str(x) for pair in pending for x in pair} | {str(user.id)}
-    fof = set()
-    for fid in list(friend_ids)[:50]:
-        fof |= get_friend_ids(fid)
-    fof -= exclude
-    result = list(auth_services.user_queryset().filter(id__in=fof).select_related("profile")[:limit])
+    # Bạn của bạn: một truy vấn trên friendships (trước đây 1 truy vấn cho mỗi người bạn),
+    # đồng thời đếm số bạn chung để người có nhiều bạn chung nhất lên đầu.
+    mutual = {}
+    if friend_ids:
+        edges = (
+            Friendship.objects.filter(status=Friendship.Status.ACCEPTED)
+            .filter(Q(sender_id__in=friend_ids) | Q(receiver_id__in=friend_ids))
+            .values_list("sender_id", "receiver_id")
+        )
+        for a, b in edges:
+            a, b = str(a), str(b)
+            if a in friend_ids and b not in exclude:
+                mutual[b] = mutual.get(b, 0) + 1
+            if b in friend_ids and a not in exclude:
+                mutual[a] = mutual.get(a, 0) + 1
+    users = {str(u.id): u for u in auth_services.user_queryset().filter(id__in=list(mutual)).select_related("profile")}
+    ranked = sorted(users, key=lambda uid: (-mutual[uid], users[uid].full_name))
+    result = [users[uid] for uid in ranked[:limit]]
     if len(result) < limit:
         more = (
             auth_services.user_queryset()
