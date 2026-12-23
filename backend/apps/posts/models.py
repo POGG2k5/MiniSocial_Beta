@@ -92,6 +92,17 @@ class CommentLike(BaseModel):
         constraints = [models.UniqueConstraint(fields=["comment", "user"], name="uq_comment_like_comment_user")]
 
 
+class PostTag(BaseModel):
+    """Bạn bè được gắn thẻ trong bài viết; người được gắn thẻ xem được bài kể cả khi để chế độ Bạn bè/Chỉ mình tôi."""
+
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="tags")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="post_tags")
+
+    class Meta:
+        db_table = "post_tags"
+        constraints = [models.UniqueConstraint(fields=["post", "user"], name="uq_post_tag_post_user")]
+
+
 class Share(BaseModel):
     """Bảng 9 - shares: chia sẻ bài viết lên trang cá nhân kèm lời dẫn."""
 
