@@ -142,3 +142,18 @@ def test_friend_list_rejects_invalid_user_id(client_a, user, other):
     befriend(user, other)
     r = client_a.get(f"/api/v1/users/friends/?user_id={other.id}")
     assert r.status_code == 200 and [u["id"] for u in r.data["data"]] == [str(user.id)]
+
+
+def test_suggestions_ranked_by_mutual_friends(user):
+    """Bạn của bạn có nhiều bạn chung hơn được gợi ý trước; không gợi ý bạn bè hiện tại."""
+    f1, f2, f3 = UserFactory(), UserFactory(), UserFactory()
+    one, three = UserFactory(full_name="Một Bạn Chung"), UserFactory(full_name="Ba Bạn Chung")
+    for f in (f1, f2, f3):
+        befriend(user, f)
+        befriend(f, three)
+    befriend(f1, one)
+    data = auth_client(user).get("/api/v1/users/suggestions/").data["data"]
+    ids = [s["id"] for s in data]
+    assert ids[:2] == [str(three.id), str(one.id)]
+    assert [s["mutual_friends_count"] for s in data[:2]] == [3, 1]
+    assert not {str(f1.id), str(f2.id), str(f3.id)} & set(ids)
