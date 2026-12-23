@@ -136,4 +136,16 @@ describe('PostCard', () => {
     );
     expect(await screen.findByLabelText('Bạn bè')).toBeInTheDocument();
   });
+
+  it('hiện người được gắn thẻ: "cùng với A và N người khác"', () => {
+    renderCard({
+      tagged: [
+        { id: 'u2', full_name: 'Trần Bình' },
+        { id: 'u3', full_name: 'Lê Chi' },
+        { id: 'u4', full_name: 'Phạm Dũng' },
+      ],
+    });
+    const header = screen.getAllByText('Trần Bình')[0].closest('div');
+    expect(header).toHaveTextContent('Nguyễn An cùng với Trần Bình và 2 người khác');
+  });
 });
