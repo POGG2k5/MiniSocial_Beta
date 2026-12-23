@@ -42,7 +42,8 @@ export default function RegisterPage() {
   const strong = RULES.every((r) => r.test(form.password));
 
   // Validate tên: chuẩn hóa khoảng trắng, chỉ cho phép chữ cái (Unicode) và 1 dấu cách giữa các từ
-  const fullNameTrimmed = form.full_name.replace(/\s+/g, ' ').trim();
+  // NFC: chữ có dấu dạng tổ hợp (NFD, hay gặp khi dán từ macOS) không khớp \p{L} nếu không chuẩn hóa
+  const fullNameTrimmed = form.full_name.normalize('NFC').replace(/\s+/g, ' ').trim();
   const isNameValid = fullNameTrimmed.length >= 2 && /^[\p{L}]+(?:\s[\p{L}]+)*$/u.test(fullNameTrimmed);
 
   // Validate email
