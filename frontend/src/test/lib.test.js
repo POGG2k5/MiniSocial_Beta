@@ -3,7 +3,7 @@ import { cursorOf } from '../api/endpoints';
 import { errorMessage, errorCode } from '../lib/errors';
 import { uploadError } from '../lib/files';
 import { invalidateRelationship, relationshipQueryKeys } from '../lib/relationship';
-import { timeAgo } from '../lib/format';
+import { timeAgo, truncateText } from '../lib/format';
 
 describe('timeAgo', () => {
   it('hiển thị "Vừa xong" cho mốc thời gian gần', () => {
@@ -93,5 +93,24 @@ describe('uploadError', () => {
 
   it('để máy chủ quyết định khi trình duyệt không biết loại tệp', () => {
     expect(uploadError(file('a', '', MB))).toBeNull();
+  });
+});
+
+describe('truncateText', () => {
+  it('giữ nguyên bài ngắn', () => {
+    expect(truncateText('Xin chào')).toEqual({ text: 'Xin chào', truncated: false });
+  });
+
+  it('cắt bài dài ở ranh giới từ và thêm dấu ba chấm', () => {
+    const long = 'lời '.repeat(200).trim();
+    const r = truncateText(long);
+    expect(r.truncated).toBe(true);
+    expect(r.text.length).toBeLessThanOrEqual(301);
+    expect(r.text.endsWith('lời…')).toBe(true);
+  });
+
+  it('cắt bài có quá nhiều dòng', () => {
+    const r = truncateText('1\n2\n3\n4\n5\n6\n7\n8');
+    expect(r).toEqual({ text: '1\n2\n3\n4\n5\n6…', truncated: true });
   });
 });

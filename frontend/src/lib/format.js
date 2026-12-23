@@ -33,3 +33,20 @@ export function todayISO(now = new Date()) {
   const pad = (n) => String(n).padStart(2, '0');
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
+
+/**
+ * Rút gọn bài viết dài như Facebook: giữ tối đa `maxLines` dòng và `maxChars` ký tự, cắt ở ranh giới từ.
+ * Trả về { text, truncated }.
+ */
+export function truncateText(text, { maxChars = 300, maxLines = 6 } = {}) {
+  if (!text) return { text: '', truncated: false };
+  const lines = text.split('\n');
+  let out = lines.slice(0, maxLines).join('\n');
+  if (out.length > maxChars) {
+    const cut = out.slice(0, maxChars);
+    const space = cut.lastIndexOf(' ');
+    out = space > maxChars * 0.6 ? cut.slice(0, space) : cut;
+  }
+  if (out.length >= text.length) return { text, truncated: false };
+  return { text: `${out.trimEnd()}…`, truncated: true };
+}
