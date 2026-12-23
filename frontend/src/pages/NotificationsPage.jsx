@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Bell, CheckCheck } from 'lucide-react';
 import clsx from 'clsx';
 import { notificationApi } from '../api/endpoints';
-import { Avatar, EmptyState, LoadMore, PageLoader } from '../components/ui';
+import { Avatar, EmptyState, ErrorState, LoadMore, PageLoader } from '../components/ui';
 import { useCursorList } from '../hooks/useCursorList';
 import { timeAgo } from '../lib/format';
 
@@ -38,6 +38,9 @@ export default function NotificationsPage() {
         )}
       </div>
       {list.isLoading && <PageLoader />}
+      {list.isError && !list.data && (
+        <ErrorState error={list.error} onRetry={list.refetch} title="Không tải được thông báo" />
+      )}
       {list.isSuccess && list.items.length === 0 && (
         <EmptyState icon={Bell} title="Bạn chưa có thông báo nào" />
       )}
