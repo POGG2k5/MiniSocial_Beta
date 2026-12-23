@@ -152,6 +152,15 @@ export function ErrorState({ error, onRetry, title = 'Không tải được dữ
 }
 
 export function Modal({ open, onClose, title, children, wide }) {
+  // Khóa cuộn trang phía sau khi hộp thoại mở; khôi phục giá trị cũ để hộp thoại lồng nhau vẫn đúng.
+  useEffect(() => {
+    if (!open) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [open]);
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => e.key === 'Escape' && onClose();
