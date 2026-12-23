@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import clsx from 'clsx';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { postApi } from '../api/endpoints';
 import { errorMessage } from '../lib/errors';
@@ -60,6 +61,27 @@ function CommentNode({ node, postId, depth, onCountChange }) {
   const qc = useQueryClient();
   const [replying, setReplying] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [like, setLike] = useState({ is_liked: !!node.is_liked, likes_count: node.likes_count || 0 });
+  useEffect(
+    () => setLike({ is_liked: !!node.is_liked, likes_count: node.likes_count || 0 }),
+    [node.is_liked, node.likes_count],
+  );
+  const toggleLike = useMutation({
+    mutationFn: () => postApi.likeComment(node.id),
+    onMutate: () => {
+      const previous = like;
+      setLike((l) => ({
+        is_liked: !l.is_liked,
+        likes_count: Math.max(0, l.likes_count + (l.is_liked ? -1 : 1)),
+      }));
+      return { previous };
+    },
+    onSuccess: (d) => setLike(d),
+    onError: (e, _v, ctx) => {
+      if (ctx?.previous) setLike(ctx.previous);
+      toast.error(errorMessage(e));
+    },
+  });
   const refresh = () => qc.invalidateQueries({ queryKey: ['comments', postId] });
   const reply = useMutation({
     mutationFn: ({ text }) => postApi.comment(postId, text, node.id),
@@ -100,13 +122,30 @@ function CommentNode({ node, postId, depth, onCountChange }) {
             autoFocus
           />
         ) : (
-          <div className="inline-block max-w-full rounded-2xl bg-paper px-3 py-2">
+          <div className="relative inline-block max-w-full rounded-2xl bg-paper px-3 py-2">
             <UserLink user={node.user} className="text-sm" />
             <p className="whitespace-pre-wrap break-words text-sm">{node.content}</p>
+            {like.likes_count > 0 && (
+              <span
+                className="absolute -bottom-2 -right-2 flex items-center gap-0.5 rounded-full bg-white px-1.5 text-xs text-muted shadow"
+                aria-label={`${like.likes_count} lượt thích`}
+              >
+                <span aria-hidden="true">👍</span>
+                {like.likes_count}
+              </span>
+            )}
           </div>
         )}
         <div className="mt-1 flex gap-3 px-2 text-xs text-muted">
           <span>{timeAgo(node.created_at)}</span>
+          <button
+            className={clsx('font-semibold hover:underline', like.is_liked && 'text-ink')}
+            aria-pressed={like.is_liked}
+            onClick={() => toggleLike.mutate()}
+            disabled={toggleLike.isPending}
+          >
+            Thích
+          </button>
           {node.is_edited && <span>Đã sửa</span>}
           {depth < 3 && (
             <button className="font-semibold hover:underline" onClick={() => setReplying(!replying)}>
