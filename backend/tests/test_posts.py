@@ -248,3 +248,28 @@ def test_comment_like_requires_visible_post(user, other):
     assert (
         auth_client(other).post("/api/v1/posts/comments/00000000-0000-0000-0000-000000000000/like/").status_code == 404
     )
+
+
+def test_tag_friends_notify_and_grant_view(user, other):
+    from apps.notifications.models import Notification
+
+    stranger = UserFactory()
+    befriend(user, other)
+    a, b = auth_client(user), auth_client(other)
+    r = _post(a, content="Đi chơi", privacy="PRIVATE", tagged_user_ids=[str(other.id)])
+    assert r.status_code == 201, r.data
+    pid = r.data["data"]["id"]
+    assert [t["id"] for t in r.data["data"]["tagged"]] == [str(other.id)]
+    assert Notification.objects.filter(recipient=other, verb="POST_TAGGED").count() == 1
+    # bài "Chỉ mình tôi" nhưng người được gắn thẻ vẫn xem được, người lạ thì không
+    assert b.get(f"/api/v1/posts/{pid}/").status_code == 200
+    assert auth_client(stranger).get(f"/api/v1/posts/{pid}/").status_code == 404
+
+
+def test_tag_only_friends(user, other):
+    a = auth_client(user)
+    r = _post(a, content="x", tagged_user_ids=[str(other.id)])
+    assert r.status_code == 400 and "tagged_user_ids" in r.data["errors"]
+    # tự gắn thẻ mình thì bỏ qua
+    r = _post(a, content="x", tagged_user_ids=[str(user.id)])
+    assert r.status_code == 201 and r.data["data"]["tagged"] == []
