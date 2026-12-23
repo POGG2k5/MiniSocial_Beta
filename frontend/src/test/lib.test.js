@@ -3,7 +3,7 @@ import { cursorOf } from '../api/endpoints';
 import { errorMessage, errorCode } from '../lib/errors';
 import { uploadError } from '../lib/files';
 import { invalidateRelationship, relationshipQueryKeys } from '../lib/relationship';
-import { timeAgo, truncateText } from '../lib/format';
+import { timeAgo, truncateText, foldVietnamese } from '../lib/format';
 
 describe('timeAgo', () => {
   it('hiển thị "Vừa xong" cho mốc thời gian gần', () => {
@@ -112,5 +112,13 @@ describe('truncateText', () => {
   it('cắt bài có quá nhiều dòng', () => {
     const r = truncateText('1\n2\n3\n4\n5\n6\n7\n8');
     expect(r).toEqual({ text: '1\n2\n3\n4\n5\n6…', truncated: true });
+  });
+});
+
+describe('foldVietnamese', () => {
+  it('bỏ dấu và chữ hoa để tìm không dấu', () => {
+    expect(foldVietnamese('Nguyễn Văn Đức')).toBe('nguyen van duc');
+    expect(foldVietnamese('Nguyễn'.normalize('NFD'))).toBe('nguyen');
+    expect(foldVietnamese(undefined)).toBe('');
   });
 });

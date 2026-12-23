@@ -50,3 +50,13 @@ export function truncateText(text, { maxChars = 300, maxLines = 6 } = {}) {
   if (out.length >= text.length) return { text, truncated: false };
   return { text: `${out.trimEnd()}…`, truncated: true };
 }
+
+/** Bỏ dấu tiếng Việt + chữ thường, để tìm "nguyen van an" ra "Nguyễn Văn An". */
+export function foldVietnamese(text) {
+  return (text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase();
+}
