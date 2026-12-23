@@ -134,3 +134,11 @@ def test_profile_rejects_spoofed_media_url(client_a, url):
     assert r.status_code == 400 and "avatar_url" in r.data["errors"]
     r = client_a.patch("/api/v1/users/me/", {"avatar_url": "http://testserver/media/avatar/ok.webp"}, format="json")
     assert r.status_code == 200 and r.data["data"]["avatar_url"].endswith("/ok.webp")
+
+
+def test_friend_list_rejects_invalid_user_id(client_a, user, other):
+    r = client_a.get("/api/v1/users/friends/?user_id=abc")
+    assert r.status_code == 400 and "user_id" in r.data["errors"]
+    befriend(user, other)
+    r = client_a.get(f"/api/v1/users/friends/?user_id={other.id}")
+    assert r.status_code == 200 and [u["id"] for u in r.data["data"]] == [str(user.id)]
