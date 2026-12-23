@@ -11,6 +11,7 @@ import ReportDialog from '../components/ReportDialog';
 import {
   Avatar,
   EmptyState,
+  ErrorState,
   LoadMore,
   Modal,
   PageLoader,
@@ -151,6 +152,10 @@ export default function ProfilePage() {
   });
 
   if (profile.isLoading) return <PageLoader />;
+  if (profile.isError && profile.error?.response?.status !== 404)
+    return (
+      <ErrorState error={profile.error} onRetry={profile.refetch} title="Không tải được trang cá nhân" />
+    );
   if (profile.isError)
     return (
       <EmptyState icon={UserX} title="Không tìm thấy người dùng">
