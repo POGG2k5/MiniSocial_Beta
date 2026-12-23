@@ -144,7 +144,16 @@ def send_friend_request(sender, target_id):
         raise ServiceError("Bạn không thể kết bạn với chính mình")
     if is_blocked(sender.id, target.id):
         raise PermissionDenied("Không thể gửi lời mời do quan hệ chặn")
-    existing = _find_friendship(sender.id, target.id)
+    # Khóa dòng của hai người dùng theo thứ tự id (tránh deadlock): A->B và B->A gửi cùng lúc
+    # sẽ chạy lần lượt, request sau thấy lời mời của request trước và tự chấp nhận,
+    # thay vì tạo 2 dòng PENDING ngược chiều (uq_friendship_pair chỉ chặn trùng cùng chiều).
+    list(_users().select_for_update().filter(id__in=[sender.id, target.id]).order_by("id").values_list("id"))
+    # Đọc có khóa để thấy dữ liệu mới nhất đã commit (MySQL REPEATABLE READ đọc thường sẽ dùng snapshot cũ).
+    existing = (
+        Friendship.objects.select_for_update()
+        .filter(Q(sender_id=sender.id, receiver_id=target.id) | Q(sender_id=target.id, receiver_id=sender.id))
+        .first()
+    )
     if existing:
         if existing.status == Friendship.Status.ACCEPTED:
             raise ServiceError("Hai bạn đã là bạn bè", code="ALREADY_FRIENDS")
