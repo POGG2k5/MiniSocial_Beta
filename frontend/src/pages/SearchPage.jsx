@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { userApi } from '../api/endpoints';
 import FriendButton from '../components/FriendButton';
-import { Avatar, EmptyState, PageLoader, UserLink } from '../components/ui';
+import { Avatar, EmptyState, ErrorState, PageLoader, UserLink } from '../components/ui';
 import { useDebounced } from '../hooks/useDebounced';
 import { mutualLabel } from '../lib/format';
 
@@ -35,6 +35,9 @@ export default function SearchPage() {
         />
       </div>
       {results.isFetching && <PageLoader />}
+      {term.length >= 2 && results.isError && !results.isFetching && (
+        <ErrorState error={results.error} onRetry={results.refetch} title="Không tìm kiếm được" />
+      )}
       {term.length >= 2 && results.isSuccess && results.data.length === 0 && (
         <EmptyState icon={Search} title={`Không tìm thấy ai tên "${term}"`}>
           Thử viết không dấu hoặc chỉ nhập tên riêng.
