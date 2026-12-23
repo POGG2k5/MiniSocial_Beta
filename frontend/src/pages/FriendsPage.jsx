@@ -5,6 +5,7 @@ import { userApi } from '../api/endpoints';
 import FriendButton from '../components/FriendButton';
 import { Avatar, EmptyState, ErrorState, PageLoader, Tabs, UserLink } from '../components/ui';
 import { errorMessage } from '../lib/errors';
+import { invalidateRelationship } from '../lib/relationship';
 import { mutualLabel, timeAgo } from '../lib/format';
 import { toast } from '../store/toast';
 
@@ -47,9 +48,9 @@ export default function FriendsPage() {
   const blocks = useQuery({ queryKey: ['blocks'], queryFn: userApi.blocks, enabled: tab === 'blocks' });
   const unblock = useMutation({
     mutationFn: userApi.unblock,
-    onSuccess: () => {
+    onSuccess: (_data, userId) => {
       toast.success('Đã bỏ chặn');
-      qc.invalidateQueries({ queryKey: ['blocks'] });
+      invalidateRelationship(qc, userId);
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
