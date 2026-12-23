@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cursorOf } from '../api/endpoints';
 import { errorMessage, errorCode } from '../lib/errors';
+import { uploadError } from '../lib/files';
 import { invalidateRelationship, relationshipQueryKeys } from '../lib/relationship';
 import { timeAgo } from '../lib/format';
 
@@ -65,5 +66,32 @@ describe('invalidateRelationship', () => {
     expect(calls).toContainEqual(['user-posts', 'u1']);
     expect(calls).toContainEqual(['suggestions']);
     expect(calls).toContainEqual(['feed']);
+  });
+});
+
+describe('uploadError', () => {
+  const file = (name, type, size) => ({ name, type, size });
+  const MB = 1024 * 1024;
+
+  it('nhận ảnh hợp lệ', () => {
+    expect(uploadError(file('a.jpg', 'image/jpeg', 2 * MB))).toBeNull();
+  });
+
+  it('từ chối ảnh lớn hơn giới hạn', () => {
+    expect(uploadError(file('a.png', 'image/png', 11 * MB))).toBe('"a.png" lớn hơn 10MB');
+  });
+
+  it('từ chối định dạng không hỗ trợ như HEIC', () => {
+    expect(uploadError(file('a.heic', 'image/heic', MB))).toMatch(/không đúng định dạng/);
+  });
+
+  it('chỉ nhận video khi cho phép', () => {
+    const video = file('v.mp4', 'video/mp4', MB);
+    expect(uploadError(video)).toMatch(/không đúng định dạng/);
+    expect(uploadError(video, { allowVideo: true })).toBeNull();
+  });
+
+  it('để máy chủ quyết định khi trình duyệt không biết loại tệp', () => {
+    expect(uploadError(file('a', '', MB))).toBeNull();
   });
 });
