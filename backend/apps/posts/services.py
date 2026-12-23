@@ -7,7 +7,7 @@ import logging
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.db.models import F, Q
+from django.db.models import Count, F, Q
 from django.utils import timezone
 
 from apps.groups import services as group_services
@@ -64,7 +64,8 @@ def serialize_posts(posts, viewer):
     users = user_services.get_user_summaries({p.author_id for p in posts})
     media = media_services.media_for_posts(ids)
     groups = group_services.get_group_briefs({p.group_id for p in posts if p.group_id})
-    liked = {str(i) for i in Like.objects.filter(user=viewer, post_id__in=ids).values_list("post_id", flat=True)}
+    my_reactions = reactions_of(viewer, ids)
+    top = top_reactions(ids)
     out = []
     for p in posts:
         mine = str(p.author_id) == str(viewer.id)
@@ -79,7 +80,9 @@ def serialize_posts(posts, viewer):
                 "likes_count": p.likes_count,
                 "comments_count": p.comments_count,
                 "shares_count": p.shares_count,
-                "is_liked": str(p.id) in liked,
+                "is_liked": str(p.id) in my_reactions,
+                "my_reaction": my_reactions.get(str(p.id)),
+                "top_reactions": top.get(str(p.id), []),
                 "is_pinned": p.is_pinned,
                 "is_edited": p.is_edited,
                 "is_flagged": p.is_flagged if (mine or _is_admin(viewer)) else False,
@@ -252,35 +255,71 @@ def group_queryset(viewer, group_id):
     )
 
 
-# ------------------------------------------------------------------ UC-14: Thích
+# ------------------------------------------------------------------ UC-14: Thích / bày tỏ cảm xúc
+def reactions_of(user, post_ids):
+    """{post_id: reaction} của một người với các bài viết."""
+    rows = Like.objects.filter(user=user, post_id__in=post_ids).values_list("post_id", "reaction")
+    return {str(pid): reaction for pid, reaction in rows}
+
+
+def top_reactions(post_ids, limit=3):
+    """{post_id: [loại cảm xúc nhiều nhất trước]} cho dãy biểu tượng cạnh số lượt thích (1 truy vấn)."""
+    rows = (
+        Like.objects.filter(post_id__in=post_ids)
+        .values("post_id", "reaction")
+        .annotate(n=Count("id"))
+        .order_by("post_id", "-n", "reaction")
+    )
+    out = {}
+    for row in rows:
+        kinds = out.setdefault(str(row["post_id"]), [])
+        if len(kinds) < limit:
+            kinds.append(row["reaction"])
+    return out
+
+
 @transaction.atomic
-def toggle_like(user, post_id):
+def react(user, post_id, reaction=None):
+    """
+    Bày tỏ cảm xúc với bài viết. Trả về (cảm xúc hiện tại hoặc None, likes_count).
+    - reaction=None (cách gọi cũ): đã bày tỏ thì gỡ, chưa thì Thích.
+    - Chọn lại đúng cảm xúc đang có thì gỡ; chọn cảm xúc khác thì đổi (số đếm giữ nguyên).
+    """
+    if reaction is not None and reaction not in Like.Reaction.values:
+        raise ServiceError("Cảm xúc không hợp lệ")
     post = get_visible_post(user, post_id)
-    deleted, _ = Like.objects.filter(post=post, user=user).delete()
-    if deleted:
+    existing = Like.objects.select_for_update().filter(post=post, user=user).first()
+    if existing and (reaction is None or existing.reaction == reaction):
+        existing.delete()
         Post.objects.filter(id=post.id, likes_count__gt=0).update(likes_count=F("likes_count") - 1)
-        liked = False
+        current = None
+    elif existing:
+        existing.reaction = reaction
+        existing.save(update_fields=["reaction", "updated_at"])
+        current = reaction
     else:
+        current = reaction or Like.Reaction.LIKE
         try:
             with transaction.atomic():
-                Like.objects.create(post=post, user=user)
-        except IntegrityError:  # bấm đúp đồng thời
-            pass
-        Post.objects.filter(id=post.id).update(likes_count=F("likes_count") + 1)
-        liked = True
-        if str(post.author_id) != str(user.id):
-            events.publish(
-                events.POST_LIKED, post_id=str(post.id), actor_id=str(user.id), recipient_id=str(post.author_id)
-            )
+                Like.objects.create(post=post, user=user, reaction=current)
+            created = True
+        except IntegrityError:  # bấm đúp đồng thời: lượt kia đã tạo và đã cộng số đếm
+            created = False
+        if created:
+            Post.objects.filter(id=post.id).update(likes_count=F("likes_count") + 1)
+            if str(post.author_id) != str(user.id):
+                events.publish(
+                    events.POST_LIKED, post_id=str(post.id), actor_id=str(user.id), recipient_id=str(post.author_id)
+                )
     post.refresh_from_db(fields=["likes_count"])
-    return liked, post.likes_count
+    return current, post.likes_count
 
 
 def list_likers(user, post_id, limit=100):
     post = get_visible_post(user, post_id)
-    ids = list(Like.objects.filter(post=post).order_by("-created_at").values_list("user_id", flat=True)[:limit])
-    summaries = user_services.get_user_summaries(ids)
-    return [summaries[str(i)] for i in ids if str(i) in summaries]
+    rows = list(Like.objects.filter(post=post).order_by("-created_at").values_list("user_id", "reaction")[:limit])
+    summaries = user_services.get_user_summaries([uid for uid, _ in rows])
+    return [{**summaries[str(uid)], "reaction": reaction} for uid, reaction in rows if str(uid) in summaries]
 
 
 # ------------------------------------------------------------------ UC-15: Bình luận đa cấp

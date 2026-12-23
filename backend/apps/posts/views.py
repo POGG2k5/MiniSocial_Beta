@@ -7,7 +7,7 @@ from common.pagination import TimeCursorPagination, paginate
 from common.responses import api_success
 
 from . import services
-from .models import Post
+from .models import Like, Post
 
 
 class PostCreateSerializer(serializers.Serializer):
@@ -25,6 +25,10 @@ class PostUpdateSerializer(serializers.Serializer):
 class CommentSerializer(serializers.Serializer):
     content = serializers.CharField(max_length=2000)
     parent_id = serializers.UUIDField(required=False, allow_null=True)
+
+
+class ReactionSerializer(serializers.Serializer):
+    reaction = serializers.ChoiceField(choices=Like.Reaction.choices, required=False)
 
 
 class ShareSerializer(serializers.Serializer):
@@ -135,12 +139,24 @@ class GroupPostsView(APIView):
 
 
 class LikeView(APIView):
-    """UC-14: thích / bỏ thích (toggle, idempotent nhờ UNIQUE(post,user))."""
+    """
+    UC-14: thích / bỏ thích / bày tỏ cảm xúc (idempotent nhờ UNIQUE(post,user)).
+    Không gửi reaction: bật/tắt Thích như trước. Gửi reaction: chọn, đổi hoặc gỡ (chọn lại cảm xúc đang có).
+    """
 
-    @extend_schema(request=None)
+    @extend_schema(request=ReactionSerializer)
     def post(self, request, post_id):
-        liked, count = services.toggle_like(request.user, post_id)
-        return api_success({"is_liked": liked, "likes_count": count})
+        s = ReactionSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        current, count = services.react(request.user, post_id, s.validated_data.get("reaction"))
+        return api_success(
+            {
+                "is_liked": current is not None,
+                "likes_count": count,
+                "my_reaction": current,
+                "top_reactions": services.top_reactions([post_id]).get(str(post_id), []),
+            }
+        )
 
     def get(self, request, post_id):
         return api_success(services.list_likers(request.user, post_id))
