@@ -18,7 +18,7 @@ import {
 import clsx from 'clsx';
 import { postApi } from '../api/endpoints';
 import { errorMessage } from '../lib/errors';
-import { PRIVACY_LABEL, compactNumber, timeAgo } from '../lib/format';
+import { PRIVACY_LABEL, compactNumber, timeAgo, truncateText } from '../lib/format';
 import { toast } from '../store/toast';
 import CommentThread from './CommentThread';
 import { confirmDialog } from './ConfirmDialog';
@@ -113,6 +113,25 @@ function MediaGrid({ media, onOpen }) {
         </div>
       ))}
     </div>
+  );
+}
+
+/** Nội dung bài viết; bài dài được rút gọn kèm nút "Xem thêm" / "Ẩn bớt". */
+export function PostText({ text }) {
+  const [expanded, setExpanded] = useState(false);
+  const short = truncateText(text);
+  return (
+    <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">
+      {expanded || !short.truncated ? text : short.text}
+      {short.truncated && (
+        <>
+          {' '}
+          <button className="font-semibold text-muted hover:underline" onClick={() => setExpanded(!expanded)}>
+            {expanded ? 'Ẩn bớt' : 'Xem thêm'}
+          </button>
+        </>
+      )}
+    </p>
   );
 }
 
@@ -303,9 +322,7 @@ export default function PostCard({ post: initial, queryKeys = [['feed']] }) {
             </div>
           </div>
         ) : (
-          post.content && (
-            <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">{post.content}</p>
-          )
+          post.content && <PostText key={post.content} text={post.content} />
         )}
       </div>
 
