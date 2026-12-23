@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { X, Loader2 } from 'lucide-react';
+import { X, Loader2, AlertTriangle, RotateCw } from 'lucide-react';
 import clsx from 'clsx';
+import { errorMessage } from '../lib/errors';
 import { useToast } from '../store/toast';
 import { useRealtime } from '../store/realtime';
 
@@ -130,6 +131,22 @@ export function EmptyState({ icon: Icon, title, children, action }) {
       <p className="font-semibold text-text">{title}</p>
       {children && <p className="mt-1 max-w-sm text-sm text-muted">{children}</p>}
       {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
+}
+
+/** Khối báo lỗi khi tải dữ liệu thất bại (mất mạng, lỗi máy chủ...) kèm nút thử lại. */
+export function ErrorState({ error, onRetry, title = 'Không tải được dữ liệu' }) {
+  return (
+    <div role="alert" className="card flex flex-col items-center px-6 py-10 text-center">
+      <AlertTriangle className="mb-3 h-10 w-10 text-danger/70" aria-hidden="true" />
+      <p className="font-semibold text-text">{title}</p>
+      <p className="mt-1 max-w-sm text-sm text-muted">{errorMessage(error)}</p>
+      {onRetry && (
+        <button className="btn-ghost mt-4" onClick={() => onRetry()}>
+          <RotateCw className="h-4 w-4" /> Thử lại
+        </button>
+      )}
     </div>
   );
 }
