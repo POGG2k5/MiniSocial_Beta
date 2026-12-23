@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ImagePlus, X, Globe2, Users, Lock } from 'lucide-react';
+import { ImagePlus, X, Globe2, Users, Lock, UserPlus } from 'lucide-react';
 import { postApi } from '../api/endpoints';
 import { errorMessage } from '../lib/errors';
 import { MEDIA_ACCEPT, uploadError } from '../lib/files';
 import { useAuth } from '../store/auth';
 import { toast } from '../store/toast';
+import TagFriendsDialog from './TagFriendsDialog';
 import { Avatar, Spinner } from './ui';
 
 const MAX_FILES = 10;
@@ -23,6 +24,8 @@ export default function PostComposer({ groupId, invalidateKeys = [['feed']] }) {
   const [content, setContent] = useState('');
   const [privacy, setPrivacy] = useState('FRIENDS');
   const [files, setFiles] = useState([]);
+  const [tagged, setTagged] = useState([]);
+  const [tagging, setTagging] = useState(false);
 
   const m = useMutation({
     mutationFn: () => {
@@ -31,6 +34,7 @@ export default function PostComposer({ groupId, invalidateKeys = [['feed']] }) {
       if (groupId) fd.append('group_id', groupId);
       else fd.append('privacy', privacy);
       files.forEach((f) => fd.append('files', f.file));
+      if (!groupId) tagged.forEach((u) => fd.append('tagged_user_ids', u.id));
       return postApi.create(fd);
     },
     onSuccess: (post) => {
@@ -42,6 +46,7 @@ export default function PostComposer({ groupId, invalidateKeys = [['feed']] }) {
       files.forEach((f) => URL.revokeObjectURL(f.preview));
       setContent('');
       setFiles([]);
+      setTagged([]);
       invalidateKeys.forEach((k) => qc.invalidateQueries({ queryKey: k }));
     },
     onError: (e) => toast.error(errorMessage(e)),
@@ -83,6 +88,24 @@ export default function PostComposer({ groupId, invalidateKeys = [['feed']] }) {
           aria-label="Nội dung bài viết"
         />
       </div>
+      {tagged.length > 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-[52px] text-sm">
+          <span className="text-muted">cùng với</span>
+          {tagged.map((u) => (
+            <span key={u.id} className="flex items-center gap-1 rounded-full bg-ink-50 py-0.5 pl-2.5 pr-1">
+              {u.full_name}
+              <button
+                type="button"
+                onClick={() => setTagged(tagged.filter((t) => t.id !== u.id))}
+                className="rounded-full p-0.5 hover:bg-ink-100"
+                aria-label={`Bỏ gắn thẻ ${u.full_name}`}
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
       {files.length > 0 && (
         <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
           {files.map((f, i) => (
@@ -120,6 +143,11 @@ export default function PostComposer({ groupId, invalidateKeys = [['feed']] }) {
           <ImagePlus className="h-4 w-4 text-success" /> Ảnh/Video
         </button>
         {!groupId && (
+          <button type="button" className="btn-ghost px-3" onClick={() => setTagging(true)}>
+            <UserPlus className="h-4 w-4 text-ink" /> Gắn thẻ
+          </button>
+        )}
+        {!groupId && (
           <select
             value={privacy}
             onChange={(e) => setPrivacy(e.target.value)}
@@ -137,6 +165,9 @@ export default function PostComposer({ groupId, invalidateKeys = [['feed']] }) {
           {m.isPending ? <Spinner className="h-4 w-4 text-white" /> : 'Đăng'}
         </button>
       </div>
+      {tagging && (
+        <TagFriendsDialog selected={tagged} onChange={setTagged} onClose={() => setTagging(false)} />
+      )}
     </div>
   );
 }
