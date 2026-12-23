@@ -151,7 +151,27 @@ export function ErrorState({ error, onRetry, title = 'Không tải được dữ
   );
 }
 
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function focusablesIn(root) {
+  return Array.from(root.querySelectorAll(FOCUSABLE)).filter(
+    (el) => window.getComputedStyle(el).display !== 'none' && !el.closest('[aria-hidden="true"]'),
+  );
+}
+
+// Các hộp thoại đang mở, theo thứ tự mở: Escape chỉ đóng hộp thoại trên cùng.
+const openModals = [];
+
 export function Modal({ open, onClose, title, children, wide }) {
+  const dialogRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  // Ghi nhớ phần tử đang có con trỏ lúc mở (trước khi autoFocus bên trong kịp chuyển con trỏ đi).
+  const openerRef = useRef(null);
+  if (!open) openerRef.current = null;
+  else if (openerRef.current === null) openerRef.current = document.activeElement;
+
   // Khóa cuộn trang phía sau khi hộp thoại mở; khôi phục giá trị cũ để hộp thoại lồng nhau vẫn đúng.
   useEffect(() => {
     if (!open) return undefined;
@@ -163,20 +183,54 @@ export function Modal({ open, onClose, title, children, wide }) {
   }, [open]);
   useEffect(() => {
     if (!open) return undefined;
-    const onKey = (e) => e.key === 'Escape' && onClose();
+    const token = {};
+    openModals.push(token);
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.contains(document.activeElement)) dialog.focus();
+    const opener = openerRef.current;
+    const onKey = (e) => {
+      if (e.key === 'Escape' && openModals[openModals.length - 1] === token) onCloseRef.current();
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      openModals.splice(openModals.indexOf(token), 1);
+      // Trả con trỏ về nút đã mở hộp thoại (nếu nút đó còn trên trang).
+      if (opener?.isConnected && typeof opener.focus === 'function') opener.focus();
+    };
+  }, [open]);
+  // Giữ phím Tab / Shift+Tab chạy vòng trong hộp thoại, không lọt ra trang phía sau.
+  const trapTab = (e) => {
+    if (e.key !== 'Tab' || !dialogRef.current) return;
+    const items = focusablesIn(dialogRef.current);
+    if (!items.length) {
+      e.preventDefault();
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    if (e.shiftKey && (active === first || active === dialogRef.current)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && active === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink-900/40 p-0 sm:items-center sm:p-4">
       <div className="absolute inset-0" onClick={onClose} aria-hidden="true" />
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        tabIndex={-1}
+        onKeyDown={trapTab}
         className={clsx(
-          'relative max-h-[90vh] w-full overflow-y-auto rounded-t-2xl bg-white shadow-xl sm:rounded-2xl',
+          'relative max-h-[90vh] w-full overflow-y-auto rounded-t-2xl bg-white shadow-xl outline-none sm:rounded-2xl',
           wide ? 'sm:max-w-2xl' : 'sm:max-w-md',
         )}
       >
