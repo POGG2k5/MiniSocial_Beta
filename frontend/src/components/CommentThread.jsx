@@ -51,17 +51,22 @@ function CommentForm({
   );
 }
 
-function CommentNode({ node, postId, depth }) {
+/** Số bình luận trong nhánh (gồm chính nó và mọi trả lời bên dưới). */
+export function countTree(node) {
+  return 1 + (node.replies || []).reduce((sum, r) => sum + countTree(r), 0);
+}
+
+function CommentNode({ node, postId, depth, onCountChange }) {
   const qc = useQueryClient();
   const [replying, setReplying] = useState(false);
   const [editing, setEditing] = useState(false);
-  const refresh = () => {
-    qc.invalidateQueries({ queryKey: ['comments', postId] });
-    qc.invalidateQueries({ queryKey: ['post-count', postId] });
-  };
+  const refresh = () => qc.invalidateQueries({ queryKey: ['comments', postId] });
   const reply = useMutation({
     mutationFn: ({ text }) => postApi.comment(postId, text, node.id),
-    onSuccess: refresh,
+    onSuccess: () => {
+      refresh();
+      onCountChange?.(1);
+    },
     onError: (e) => toast.error(errorMessage(e)),
   });
   const edit = useMutation({
@@ -74,7 +79,11 @@ function CommentNode({ node, postId, depth }) {
   });
   const remove = useMutation({
     mutationFn: () => postApi.deleteComment(node.id),
-    onSuccess: refresh,
+    onSuccess: () => {
+      refresh();
+      // Máy chủ xóa cả các trả lời bên dưới nên trừ đúng số bình luận của cả nhánh.
+      onCountChange?.(-countTree(node));
+    },
     onError: (e) => toast.error(errorMessage(e)),
   });
 
@@ -150,7 +159,13 @@ function CommentNode({ node, postId, depth }) {
         {node.replies?.length > 0 && (
           <div className="mt-2 space-y-3 border-l-2 border-line pl-3">
             {node.replies.map((r) => (
-              <CommentNode key={r.id} node={r} postId={postId} depth={depth + 1} />
+              <CommentNode
+                key={r.id}
+                node={r}
+                postId={postId}
+                depth={depth + 1}
+                onCountChange={onCountChange}
+              />
             ))}
           </div>
         )}
@@ -176,7 +191,9 @@ export default function CommentThread({ postId, onCountChange }) {
       {q.isLoading ? (
         <Spinner />
       ) : (
-        (q.data || []).map((c) => <CommentNode key={c.id} node={c} postId={postId} depth={1} />)
+        (q.data || []).map((c) => (
+          <CommentNode key={c.id} node={c} postId={postId} depth={1} onCountChange={onCountChange} />
+        ))
       )}
       <CommentForm busy={add.isPending} onSubmit={(text, reset) => add.mutate(text, { onSuccess: reset })} />
     </div>
