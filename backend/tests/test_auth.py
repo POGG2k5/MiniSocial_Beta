@@ -93,9 +93,11 @@ def test_passwordless_otp_login(api, mail, user):
     assert r.status_code == 200 and r.data["data"]["user"]["email"] == user.email
 
 
-def test_otp_request_does_not_leak_unknown_email(api, mail):
-    r = api.post("/api/v1/auth/otp/request/", {"email": "khongco@test.vn", "purpose": "login"}, format="json")
-    assert r.status_code == 200
+def test_otp_request_unknown_email_returns_not_found(api, mail):
+    """Từ 7774803: email chưa đăng ký thì báo lỗi rõ ràng (404) và không gửi email nào."""
+    for purpose in ("login", "reset"):
+        r = api.post("/api/v1/auth/otp/request/", {"email": "khongco@test.vn", "purpose": purpose}, format="json")
+        assert r.status_code == 404 and r.data["code"] == "NOT_FOUND"
     mail.assert_not_called()
 
 
