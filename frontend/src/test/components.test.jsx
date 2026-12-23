@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { Avatar, EmptyState } from '../components/ui';
+import { ROUTER_FUTURE } from '../lib/router';
 
 describe('Avatar', () => {
   it('hiển thị chữ viết tắt khi chưa có ảnh', () => {
@@ -13,7 +14,7 @@ describe('Avatar', () => {
 describe('EmptyState', () => {
   it('hiển thị tiêu đề và nút hành động', () => {
     render(
-      <MemoryRouter>
+      <MemoryRouter future={ROUTER_FUTURE}>
         <EmptyState title="Bảng tin còn trống" action={<button>Tìm bạn bè</button>}>
           Hãy kết bạn
         </EmptyState>
