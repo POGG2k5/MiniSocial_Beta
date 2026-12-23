@@ -47,16 +47,19 @@ def test_register_then_verify_issues_tokens(api, mail):
 
 
 def test_register_rejects_weak_password_and_duplicate(api, mail, user):
+    # Họ tên phải hợp lệ (ít nhất 2 chữ cái) để lỗi trả về đúng là do mật khẩu yếu / email trùng
     r = api.post(
-        "/api/v1/auth/register/", {"email": "x@test.vn", "password": "abcdefgh", "full_name": "X"}, format="json"
+        "/api/v1/auth/register/", {"email": "x@test.vn", "password": "abcdefgh", "full_name": "Xuân"}, format="json"
     )
-    assert r.status_code == 400
-    r = api.post("/api/v1/auth/register/", {"email": user.email, "password": PASSWORD, "full_name": "X"}, format="json")
+    assert r.status_code == 400 and "password" in r.data["errors"]
+    r = api.post(
+        "/api/v1/auth/register/", {"email": user.email, "password": PASSWORD, "full_name": "Xuân"}, format="json"
+    )
     assert r.status_code == 400 and r.data["code"] == "EMAIL_EXISTS"
 
 
 def test_otp_wrong_attempts_and_cooldown(api, mail):
-    api.post("/api/v1/auth/register/", {"email": "a@test.vn", "password": PASSWORD, "full_name": "A"}, format="json")
+    api.post("/api/v1/auth/register/", {"email": "a@test.vn", "password": PASSWORD, "full_name": "An"}, format="json")
     for _ in range(4):
         r = api.post("/api/v1/auth/verify-email/", {"email": "a@test.vn", "otp": "000000"}, format="json")
         assert r.data["code"] in ("OTP_INVALID",)
