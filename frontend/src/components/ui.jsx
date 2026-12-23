@@ -160,13 +160,34 @@ function focusablesIn(root) {
   );
 }
 
-// Các hộp thoại đang mở, theo thứ tự mở: Escape chỉ đóng hộp thoại trên cùng.
-const openModals = [];
+// Các lớp phủ (hộp thoại, trình xem ảnh) đang mở, theo thứ tự mở: chỉ lớp trên cùng nhận phím.
+const openLayers = [];
+
+/**
+ * Đăng ký một lớp phủ đang mở; `onKeyDown` chỉ được gọi khi lớp này nằm trên cùng.
+ * Nhờ vậy Escape trong hộp xác nhận không đóng luôn hộp thoại / trình xem ảnh phía dưới.
+ */
+export function useLayerKeydown(active, onKeyDown) {
+  const handlerRef = useRef(onKeyDown);
+  handlerRef.current = onKeyDown;
+  useEffect(() => {
+    if (!active) return undefined;
+    const token = {};
+    openLayers.push(token);
+    const onKey = (e) => {
+      if (openLayers[openLayers.length - 1] === token) handlerRef.current(e);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      openLayers.splice(openLayers.indexOf(token), 1);
+    };
+  }, [active]);
+}
 
 export function Modal({ open, onClose, title, children, wide }) {
   const dialogRef = useRef(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  useLayerKeydown(open, (e) => e.key === 'Escape' && onClose());
   // Ghi nhớ phần tử đang có con trỏ lúc mở (trước khi autoFocus bên trong kịp chuyển con trỏ đi).
   const openerRef = useRef(null);
   if (!open) openerRef.current = null;
@@ -183,18 +204,10 @@ export function Modal({ open, onClose, title, children, wide }) {
   }, [open]);
   useEffect(() => {
     if (!open) return undefined;
-    const token = {};
-    openModals.push(token);
     const dialog = dialogRef.current;
     if (dialog && !dialog.contains(document.activeElement)) dialog.focus();
     const opener = openerRef.current;
-    const onKey = (e) => {
-      if (e.key === 'Escape' && openModals[openModals.length - 1] === token) onCloseRef.current();
-    };
-    window.addEventListener('keydown', onKey);
     return () => {
-      window.removeEventListener('keydown', onKey);
-      openModals.splice(openModals.indexOf(token), 1);
       // Trả con trỏ về nút đã mở hộp thoại (nếu nút đó còn trên trang).
       if (opener?.isConnected && typeof opener.focus === 'function') opener.focus();
     };
