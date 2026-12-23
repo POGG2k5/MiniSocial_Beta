@@ -46,3 +46,11 @@ describe('mutualLabel', () => {
     expect(mutualLabel(0)).toBe('');
   });
 });
+
+describe('todayISO', () => {
+  it('trả về ngày theo giờ địa phương dạng YYYY-MM-DD', async () => {
+    const { todayISO } = await import('../lib/format');
+    expect(todayISO(new Date(2026, 0, 5, 1, 30))).toBe('2026-01-05');
+    expect(todayISO(new Date(2026, 11, 31, 23, 59))).toBe('2026-12-31');
+  });
+});

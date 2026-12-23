@@ -26,3 +26,10 @@ export function mutualLabel(count) {
 
 export const PRIVACY_LABEL = { PUBLIC: 'Công khai', FRIENDS: 'Bạn bè', PRIVATE: 'Chỉ mình tôi' };
 export const ROLE_LABEL = { ADMIN: 'Quản trị viên', MOD: 'Kiểm duyệt viên', MEMBER: 'Thành viên' };
+
+/** Ngày hôm nay theo giờ máy người dùng, dạng YYYY-MM-DD (dùng cho max của input type="date").
+ * Không dùng toISOString(): đó là giờ UTC, ở Việt Nam trước 7h sáng sẽ ra ngày hôm qua. */
+export function todayISO(now = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
