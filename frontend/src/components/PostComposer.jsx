@@ -3,12 +3,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ImagePlus, X, Globe2, Users, Lock } from 'lucide-react';
 import { postApi } from '../api/endpoints';
 import { errorMessage } from '../lib/errors';
+import { MEDIA_ACCEPT, uploadError } from '../lib/files';
 import { useAuth } from '../store/auth';
 import { toast } from '../store/toast';
 import { Avatar, Spinner } from './ui';
 
 const MAX_FILES = 10;
-const MAX_MB = 10;
 const PRIVACY = [
   { value: 'PUBLIC', label: 'Công khai', icon: Globe2 },
   { value: 'FRIENDS', label: 'Bạn bè', icon: Users },
@@ -54,8 +54,9 @@ export default function PostComposer({ groupId, invalidateKeys = [['feed']] }) {
         toast.error(`Mỗi bài viết tối đa ${MAX_FILES} tệp`);
         break;
       }
-      if (file.size > MAX_MB * 1024 * 1024) {
-        toast.error(`"${file.name}" lớn hơn ${MAX_MB}MB`);
+      const err = uploadError(file, { allowVideo: true });
+      if (err) {
+        toast.error(err);
         continue;
       }
       next.push({ file, preview: URL.createObjectURL(file), isVideo: file.type.startsWith('video/') });
@@ -108,7 +109,7 @@ export default function PostComposer({ groupId, invalidateKeys = [['feed']] }) {
           ref={fileRef}
           type="file"
           multiple
-          accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
+          accept={MEDIA_ACCEPT}
           className="hidden"
           onChange={(e) => {
             addFiles(Array.from(e.target.files || []));
