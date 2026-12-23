@@ -3,7 +3,6 @@ USER SERVICE - giao diện công khai của phân hệ User (hồ sơ, bạn bè
 Các phân hệ khác lấy thông tin người dùng qua đây, ví dụ UserService.get_user_summaries().
 """
 
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.db.models import Q
@@ -11,6 +10,7 @@ from django.db.models import Q
 from apps.authentication import services as auth_services
 from common import events
 from common.exceptions import NotFound, PermissionDenied, ServiceError
+from common.media import is_internal_media_url
 from common.text import sanitize_text
 
 from .models import Block, Friendship, Profile
@@ -76,7 +76,7 @@ def update_profile(user, data):
     for field in ("avatar_url", "cover_url"):
         if field in data:
             url = (data[field] or "").strip()
-            if url and not url.startswith(settings.MEDIA_PUBLIC_BASE_URL):
+            if url and not is_internal_media_url(url):
                 raise ServiceError("Ảnh phải được tải lên qua hệ thống", errors={field: ["URL không hợp lệ"]})
             setattr(profile, field, url)
     if "birth_date" in data:
