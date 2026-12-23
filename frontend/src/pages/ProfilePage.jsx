@@ -5,6 +5,7 @@ import { Camera, MapPin, Cake, MessageCircle, Ban, Flag, Pencil, UserX } from 'l
 import { chatApi, mediaApi, postApi, userApi } from '../api/endpoints';
 import { confirmDialog } from '../components/ConfirmDialog';
 import FriendButton from '../components/FriendButton';
+import Lightbox from '../components/Lightbox';
 import PostCard from '../components/PostCard';
 import PostComposer from '../components/PostComposer';
 import ReportDialog from '../components/ReportDialog';
@@ -104,6 +105,7 @@ export default function ProfilePage() {
   const [tab, setTab] = useState('posts');
   const [editing, setEditing] = useState(false);
   const [report, setReport] = useState(null);
+  const [viewing, setViewing] = useState(null);
   const avatarRef = useRef(null);
   const coverRef = useRef(null);
 
@@ -180,7 +182,16 @@ export default function ProfilePage() {
     <div className="mx-auto max-w-[760px] space-y-4">
       <section className="card overflow-hidden">
         <div className="relative h-40 bg-gradient-to-br from-ink to-ink-600 sm:h-56">
-          {p.cover_url && <RetryImage src={p.cover_url} className="h-full w-full object-cover" />}
+          {p.cover_url && (
+            <button
+              type="button"
+              className="block h-full w-full cursor-zoom-in"
+              onClick={() => setViewing(p.cover_url)}
+              aria-label="Xem ảnh bìa"
+            >
+              <RetryImage src={p.cover_url} className="h-full w-full object-cover" />
+            </button>
+          )}
           {isMe && (
             <>
               <input
@@ -202,7 +213,18 @@ export default function ProfilePage() {
         <div className="px-5 pb-5">
           <div className="-mt-12 flex flex-wrap items-end gap-4">
             <div className="relative rounded-full border-4 border-white bg-white">
-              <Avatar user={p} size={112} />
+              {p.avatar_url ? (
+                <button
+                  type="button"
+                  className="block cursor-zoom-in rounded-full"
+                  onClick={() => setViewing(p.avatar_url)}
+                  aria-label="Xem ảnh đại diện"
+                >
+                  <Avatar user={p} size={112} />
+                </button>
+              ) : (
+                <Avatar user={p} size={112} />
+              )}
               {isMe && (
                 <>
                   <input
@@ -350,6 +372,7 @@ export default function ProfilePage() {
 
       {isMe && editing && <EditProfile profile={p} open={editing} onClose={() => setEditing(false)} />}
       {report && <ReportDialog target={report} onClose={() => setReport(null)} />}
+      {viewing && <Lightbox items={[{ url: viewing, type: 'IMAGE' }]} onClose={() => setViewing(null)} />}
     </div>
   );
 }
