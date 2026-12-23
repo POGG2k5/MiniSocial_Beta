@@ -224,3 +224,27 @@ def test_reacting_twice_concurrently_counts_once(user, other, monkeypatch):
     monkeypatch.setattr(Like.objects, "create", racing_create)
     auth_client(other).post(f"/api/v1/posts/{pid}/like/")
     assert Post.objects.get(id=pid).likes_count == 0  # lượt kia tự cộng, lượt này không cộng thêm
+
+
+def test_comment_like_toggle_and_listed(user, other):
+    a, b = auth_client(user), auth_client(other)
+    pid = _post(a, content="bình luận hay").data["data"]["id"]
+    cid = b.post(f"/api/v1/posts/{pid}/comments/", {"content": "hay quá"}, format="json").data["data"]["id"]
+    url = f"/api/v1/posts/comments/{cid}/like/"
+
+    assert a.post(url).data["data"] == {"is_liked": True, "likes_count": 1}
+    b.post(url)
+    tree = a.get(f"/api/v1/posts/{pid}/comments/").data["data"]
+    assert tree[0]["likes_count"] == 2 and tree[0]["is_liked"] is True
+    assert a.post(url).data["data"] == {"is_liked": False, "likes_count": 1}
+    assert a.get(f"/api/v1/posts/{pid}/comments/").data["data"][0]["is_liked"] is False
+
+
+def test_comment_like_requires_visible_post(user, other):
+    a = auth_client(user)
+    pid = _post(a, content="riêng tư", privacy="PRIVATE").data["data"]["id"]
+    cid = a.post(f"/api/v1/posts/{pid}/comments/", {"content": "ghi chú"}, format="json").data["data"]["id"]
+    assert auth_client(other).post(f"/api/v1/posts/comments/{cid}/like/").status_code == 404
+    assert (
+        auth_client(other).post("/api/v1/posts/comments/00000000-0000-0000-0000-000000000000/like/").status_code == 404
+    )
