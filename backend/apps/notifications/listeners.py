@@ -72,6 +72,13 @@ def on_post_shared(p):
     )
 
 
+@events.subscribe(events.POST_TAGGED)
+def on_post_tagged(p):
+    name = actor_name(p["actor_id"])
+    for rid in p.get("recipient_ids", []):
+        notify(rid, V.POST_TAGGED, E.POST, p["post_id"], f"{name} đã gắn thẻ bạn trong một bài viết", p["actor_id"])
+
+
 @events.subscribe(events.GROUP_JOIN_REQUESTED)
 def on_group_join_requested(p):
     name = actor_name(p["actor_id"])

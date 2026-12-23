@@ -17,6 +17,7 @@ class Notification(BaseModel):
         POST_COMMENTED = "POST_COMMENTED", "Bình luận bài viết"
         COMMENT_REPLIED = "COMMENT_REPLIED", "Trả lời bình luận"
         POST_SHARED = "POST_SHARED", "Chia sẻ bài viết"
+        POST_TAGGED = "POST_TAGGED", "Gắn thẻ trong bài viết"
         GROUP_JOIN_REQUEST = "GROUP_JOIN_REQUEST", "Yêu cầu vào nhóm"
         GROUP_JOIN_APPROVED = "GROUP_JOIN_APPROVED", "Được duyệt vào nhóm"
         REPORT_RESOLVED = "REPORT_RESOLVED", "Báo cáo đã xử lý"
