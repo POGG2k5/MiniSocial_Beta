@@ -119,3 +119,18 @@ def test_mutual_friend_counts_when_candidates_are_friends_of_each_other(user):
     befriend(a, b)
     counts = services.mutual_friend_counts(user.id, [a.id, b.id])
     assert counts == {str(a.id): 1, str(b.id): 1}
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://testserver/media.evil.com/a.png",
+        "http://testserver.evil.com/media/a.png",
+        "http://testserver@evil.com/media/a.png",
+    ],
+)
+def test_profile_rejects_spoofed_media_url(client_a, url):
+    r = client_a.patch("/api/v1/users/me/", {"avatar_url": url}, format="json")
+    assert r.status_code == 400 and "avatar_url" in r.data["errors"]
+    r = client_a.patch("/api/v1/users/me/", {"avatar_url": "http://testserver/media/avatar/ok.webp"}, format="json")
+    assert r.status_code == 200 and r.data["data"]["avatar_url"].endswith("/ok.webp")
