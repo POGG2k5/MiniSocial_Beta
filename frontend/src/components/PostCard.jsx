@@ -14,6 +14,7 @@ import {
   Pencil,
   Trash2,
   AlertTriangle,
+  Link2,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { postApi } from '../api/endpoints';
@@ -136,6 +137,16 @@ export function PostText({ text }) {
   );
 }
 
+export async function copyPostLink(postId) {
+  const url = `${window.location.origin}/posts/${postId}`;
+  try {
+    await navigator.clipboard.writeText(url);
+    toast.success('Đã sao chép liên kết bài viết');
+  } catch {
+    toast.error('Không sao chép được, hãy mở bài viết và sao chép địa chỉ trên trình duyệt');
+  }
+}
+
 function Menu({ post, onEdit, onReport, onDelete, onPin }) {
   const [open, setOpen] = useState(false);
   const item = 'flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-paper';
@@ -164,6 +175,9 @@ function Menu({ post, onEdit, onReport, onDelete, onPin }) {
                 )}
               </>
             )}
+            <button className={item} onClick={() => (setOpen(false), copyPostLink(post.id))}>
+              <Link2 className="h-4 w-4" /> Sao chép liên kết
+            </button>
             {post.can_delete && (
               <button className={clsx(item, 'text-danger')} onClick={() => (setOpen(false), onDelete())}>
                 <Trash2 className="h-4 w-4" /> Xóa bài viết
