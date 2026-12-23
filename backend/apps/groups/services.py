@@ -1,6 +1,5 @@
 """GROUP SERVICE - giao diện công khai của phân hệ Group (RBAC + máy trạng thái thành viên)."""
 
-from django.conf import settings
 from django.db import transaction
 from django.db.models import Case, Count, IntegerField, Q, Value, When
 from django.utils import timezone
@@ -8,6 +7,7 @@ from django.utils import timezone
 from apps.users import services as user_services
 from common import events
 from common.exceptions import NotFound, PermissionDenied, ServiceError
+from common.media import is_internal_media_url
 from common.text import sanitize_text, unaccent
 
 from .models import Group, GroupMember
@@ -112,7 +112,7 @@ def update_group(user, group_id, data):
     if "cover_url" in data:
         # UPDATE_GROUP_01: ảnh bìa nhóm phải là ảnh đã tải lên qua hệ thống (R2/MinIO)
         url = (data["cover_url"] or "").strip()
-        if url and not url.startswith(settings.MEDIA_PUBLIC_BASE_URL):
+        if url and not is_internal_media_url(url):
             raise ServiceError("Ảnh bìa phải được tải lên qua hệ thống", errors={"cover_url": ["URL không hợp lệ"]})
         group.cover_url = url
     group.save()
