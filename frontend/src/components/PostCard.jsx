@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Heart,
   MessageCircle,
   Share2,
   MoreHorizontal,
@@ -20,11 +19,13 @@ import clsx from 'clsx';
 import { postApi } from '../api/endpoints';
 import { errorMessage } from '../lib/errors';
 import { PRIVACY_LABEL, compactNumber, timeAgo, truncateText } from '../lib/format';
+import { REACTIONS, applyReaction, currentReaction } from '../lib/reactions';
 import { toast } from '../store/toast';
 import CommentThread from './CommentThread';
 import { confirmDialog } from './ConfirmDialog';
 import LikersDialog from './LikersDialog';
 import Lightbox from './Lightbox';
+import ReactionButton from './ReactionButton';
 import ReportDialog from './ReportDialog';
 import { Avatar, Modal, RetryImage, Spinner, UserLink } from './ui';
 
@@ -224,13 +225,17 @@ export default function PostCard({ post: initial, queryKeys = [['feed']], defaul
   const refresh = () => queryKeys.forEach((k) => qc.invalidateQueries({ queryKey: k }));
   const onError = (e) => toast.error(errorMessage(e));
 
-  const like = useMutation({
-    mutationFn: () => postApi.like(post.id),
-    onMutate: () =>
-      setPost((p) => ({ ...p, is_liked: !p.is_liked, likes_count: p.likes_count + (p.is_liked ? -1 : 1) })),
+  // Bày tỏ cảm xúc: cập nhật lạc quan, máy chủ trả về số đếm và top cảm xúc chính xác; lỗi thì trả lại như cũ.
+  const react = useMutation({
+    mutationFn: (reaction) => postApi.react(post.id, reaction),
+    onMutate: (reaction) => {
+      const previous = post;
+      setPost((p) => applyReaction(p, reaction));
+      return { previous };
+    },
     onSuccess: (d) => setPost((p) => ({ ...p, ...d })),
-    onError: (e) => {
-      setPost(initial);
+    onError: (e, _reaction, ctx) => {
+      if (ctx?.previous) setPost(ctx.previous);
       onError(e);
     },
   });
@@ -306,7 +311,14 @@ export default function PostCard({ post: initial, queryKeys = [['feed']], defaul
       <div className="flex items-center justify-between px-4 py-2 text-xs text-muted">
         <span>
           {post.likes_count > 0 && (
-            <button className="hover:underline" onClick={() => setShowLikers(true)}>
+            <button className="flex items-center gap-1.5 hover:underline" onClick={() => setShowLikers(true)}>
+              {post.top_reactions?.length > 0 && (
+                <span className="flex -space-x-1 text-sm leading-none" aria-hidden="true">
+                  {post.top_reactions.map((k) => (
+                    <span key={k}>{REACTIONS[k]?.emoji}</span>
+                  ))}
+                </span>
+              )}
               {compactNumber(post.likes_count)} lượt thích
             </button>
           )}
@@ -322,16 +334,7 @@ export default function PostCard({ post: initial, queryKeys = [['feed']], defaul
       </div>
 
       <div className="mx-4 grid grid-cols-3 border-t border-line py-1">
-        <button
-          className={clsx(
-            'btn rounded-lg font-medium hover:bg-paper',
-            post.is_liked ? 'text-danger' : 'text-muted',
-          )}
-          onClick={() => like.mutate()}
-          aria-pressed={post.is_liked}
-        >
-          <Heart className={clsx('h-[18px] w-[18px]', post.is_liked && 'fill-current')} /> Thích
-        </button>
+        <ReactionButton value={currentReaction(post)} onReact={(k) => react.mutate(k)} />
         <button
           className="btn rounded-lg font-medium text-muted hover:bg-paper"
           onClick={() => setShowComments(!showComments)}
