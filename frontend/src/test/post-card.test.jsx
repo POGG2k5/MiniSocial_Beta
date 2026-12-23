@@ -104,6 +104,17 @@ describe('PostCard', () => {
     await waitFor(() => expect(postApi.react).toHaveBeenCalledWith('p1', 'HAHA'));
   });
 
+  it('thích bình luận ngay trong trình xem ảnh', async () => {
+    renderCard();
+    fireEvent.click(screen.getByRole('button', { name: 'Xem ảnh 1' }));
+    const aside = screen.getByRole('complementary', { name: 'Bài viết' });
+    await within(aside).findByText('Ảnh đẹp quá');
+    const [likeComment] = within(aside).getAllByRole('button', { name: 'Thích', pressed: false }).slice(-2);
+    fireEvent.click(likeComment);
+    await waitFor(() => expect(postApi.likeComment).toHaveBeenCalledWith('c1'));
+    expect(within(aside).getByLabelText('1 lượt thích')).toBeInTheDocument();
+  });
+
   it('bấm vào số lượt thích hiện danh sách người đã thích', async () => {
     renderCard();
     fireEvent.click(screen.getByRole('button', { name: '3 lượt thích' }));
