@@ -299,6 +299,30 @@ export default function PostCard({ post: initial, queryKeys = [['feed']], defaul
               </Link>
             </>
           )}
+          {post.tagged?.length > 0 && (
+            <>
+              <span className="text-muted"> cùng với </span>
+              <UserLink user={post.tagged[0]} />
+              {post.tagged.length === 2 && (
+                <>
+                  <span className="text-muted"> và </span>
+                  <UserLink user={post.tagged[1]} />
+                </>
+              )}
+              {post.tagged.length > 2 && (
+                <span
+                  className="text-muted"
+                  title={post.tagged
+                    .slice(1)
+                    .map((u) => u.full_name)
+                    .join(', ')}
+                >
+                  {' '}
+                  và {post.tagged.length - 1} người khác
+                </span>
+              )}
+            </>
+          )}
         </div>
         <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
           <Link to={`/posts/${post.id}`} className="hover:underline">
