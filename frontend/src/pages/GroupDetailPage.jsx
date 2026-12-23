@@ -19,6 +19,7 @@ import {
 } from '../components/ui';
 import { useCursorList } from '../hooks/useCursorList';
 import { errorMessage } from '../lib/errors';
+import { IMAGE_ACCEPT, uploadError } from '../lib/files';
 import { ROLE_LABEL, timeAgo } from '../lib/format';
 import { useAuth } from '../store/auth';
 import { toast } from '../store/toast';
@@ -49,12 +50,15 @@ function GroupCover({ group, canEdit }) {
           <input
             ref={fileRef}
             type="file"
-            accept="image/*"
+            accept={IMAGE_ACCEPT}
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0];
               e.target.value = '';
-              if (file) change.mutate(file);
+              if (!file) return;
+              const err = uploadError(file);
+              if (err) toast.error(err);
+              else change.mutate(file);
             }}
           />
           <button
