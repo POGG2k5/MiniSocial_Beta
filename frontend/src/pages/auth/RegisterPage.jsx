@@ -78,7 +78,9 @@ export default function RegisterPage() {
           e.preventDefault();
           setError('');
           if (!isNameValid) {
-            setError('Họ và tên chỉ được chứa chữ cái (tối thiểu 2 ký tự) và không chứa nhiều khoảng trắng liên tiếp.');
+            setError(
+              'Họ và tên chỉ được chứa chữ cái (tối thiểu 2 ký tự) và không chứa nhiều khoảng trắng liên tiếp.',
+            );
             return;
           }
           if (!isEmailValid) {
