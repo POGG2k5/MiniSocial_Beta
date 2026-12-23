@@ -4,35 +4,14 @@ import { useMutation } from '@tanstack/react-query';
 import { authApi } from '../../api/endpoints';
 import { errorMessage } from '../../lib/errors';
 import { todayISO } from '../../lib/format';
+import {
+  PASSWORD_RULES as RULES,
+  isStrongPassword,
+  isValidEmail,
+  isValidFullName,
+  normalizeFullName,
+} from '../../lib/validation';
 import AuthLayout, { FormError } from './AuthLayout';
-
-const RULES = [
-  { test: (p) => p.length >= 8, label: 'Ít nhất 8 ký tự' },
-  { test: (p) => /[A-Z]/.test(p), label: 'Có chữ in hoa' },
-  { test: (p) => /\d/.test(p), label: 'Có chữ số' },
-  { test: (p) => /[^A-Za-z0-9]/.test(p), label: 'Có ký tự đặc biệt' },
-];
-
-/**
- * Validate email chặt hơn type="email" của HTML5:
- * - Phần local không được có ký tự đặc biệt lạ (như ~, !, #, v.v. ở đầu)
- * - Phần domain phải có dạng xxx.yyy (tối thiểu 2 ký tự TLD)
- * - Không chấp nhận IP address thay cho domain
- */
-function isValidEmail(email) {
-  // RFC-based but stricter: local@domain.tld
-  const re = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-  if (!re.test(email)) return false;
-  const [, domain] = email.split('@');
-  // domain không được bắt đầu hoặc kết thúc bằng dấu chấm/gạch ngang
-  if (/^[.-]|[.-]$/.test(domain)) return false;
-  // domain phải có ít nhất một dấu chấm và TLD >= 2 ký tự
-  const parts = domain.split('.');
-  if (parts.length < 2) return false;
-  const tld = parts[parts.length - 1];
-  if (tld.length < 2) return false;
-  return true;
-}
 
 /** UC-01: đăng ký -> nhận OTP qua email -> kích hoạt. */
 export default function RegisterPage() {
@@ -40,12 +19,10 @@ export default function RegisterPage() {
   const [form, setForm] = useState({ full_name: '', email: '', birth_date: '', password: '' });
   const [error, setError] = useState('');
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
-  const strong = RULES.every((r) => r.test(form.password));
+  const strong = isStrongPassword(form.password);
 
-  // Validate tên: chuẩn hóa khoảng trắng, chỉ cho phép chữ cái (Unicode) và 1 dấu cách giữa các từ
-  // NFC: chữ có dấu dạng tổ hợp (NFD, hay gặp khi dán từ macOS) không khớp \p{L} nếu không chuẩn hóa
-  const fullNameTrimmed = form.full_name.normalize('NFC').replace(/\s+/g, ' ').trim();
-  const isNameValid = fullNameTrimmed.length >= 2 && /^[\p{L}]+(?:\s[\p{L}]+)*$/u.test(fullNameTrimmed);
+  const fullNameTrimmed = normalizeFullName(form.full_name);
+  const isNameValid = isValidFullName(fullNameTrimmed);
 
   // Validate email
   const isEmailValid = isValidEmail(form.email.trim());
