@@ -157,3 +157,15 @@ def test_suggestions_ranked_by_mutual_friends(user):
     assert ids[:2] == [str(three.id), str(one.id)]
     assert [s["mutual_friends_count"] for s in data[:2]] == [3, 1]
     assert not {str(f1.id), str(f2.id), str(f3.id)} & set(ids)
+
+
+def test_profile_rejects_future_birth_date(client_a):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    today = timezone.localdate()
+    r = client_a.patch("/api/v1/users/me/", {"birth_date": str(today + timedelta(days=1))}, format="json")
+    assert r.status_code == 400 and "birth_date" in r.data["errors"]
+    r = client_a.patch("/api/v1/users/me/", {"birth_date": str(today)}, format="json")
+    assert r.status_code == 200 and r.data["data"]["birth_date"] == today.isoformat()
