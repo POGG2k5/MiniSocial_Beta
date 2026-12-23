@@ -22,6 +22,7 @@ import { PRIVACY_LABEL, compactNumber, timeAgo, truncateText } from '../lib/form
 import { toast } from '../store/toast';
 import CommentThread from './CommentThread';
 import { confirmDialog } from './ConfirmDialog';
+import LikersDialog from './LikersDialog';
 import Lightbox from './Lightbox';
 import ReportDialog from './ReportDialog';
 import { Avatar, Modal, RetryImage, Spinner, UserLink } from './ui';
@@ -190,6 +191,7 @@ export default function PostCard({ post: initial, queryKeys = [['feed']] }) {
   const [shareText, setShareText] = useState('');
   const [report, setReport] = useState(null);
   const [viewer, setViewer] = useState(null);
+  const [showLikers, setShowLikers] = useState(false);
   useEffect(() => setPost(initial), [initial]);
 
   // BG_MEDIA_01: ảnh bài viết được Celery nén nền. Khi còn tệp PROCESSING thì hỏi lại
@@ -343,7 +345,13 @@ export default function PostCard({ post: initial, queryKeys = [['feed']] }) {
       {viewer && <Lightbox items={viewer.items} startIndex={viewer.start} onClose={() => setViewer(null)} />}
 
       <div className="flex items-center justify-between px-4 py-2 text-xs text-muted">
-        <span>{post.likes_count > 0 && `${compactNumber(post.likes_count)} lượt thích`}</span>
+        <span>
+          {post.likes_count > 0 && (
+            <button className="hover:underline" onClick={() => setShowLikers(true)}>
+              {compactNumber(post.likes_count)} lượt thích
+            </button>
+          )}
+        </span>
         <span className="flex gap-3">
           {post.comments_count > 0 && (
             <button className="hover:underline" onClick={() => setShowComments(true)}>
@@ -400,6 +408,7 @@ export default function PostCard({ post: initial, queryKeys = [['feed']] }) {
         </button>
       </Modal>
       {report && <ReportDialog target={report} onClose={() => setReport(null)} />}
+      {showLikers && <LikersDialog postId={post.id} onClose={() => setShowLikers(false)} />}
     </article>
   );
 }
