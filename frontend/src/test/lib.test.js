@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cursorOf } from '../api/endpoints';
 import { errorMessage, errorCode } from '../lib/errors';
+import { invalidateRelationship, relationshipQueryKeys } from '../lib/relationship';
 import { timeAgo } from '../lib/format';
 
 describe('timeAgo', () => {
@@ -52,5 +53,17 @@ describe('todayISO', () => {
     const { todayISO } = await import('../lib/format');
     expect(todayISO(new Date(2026, 0, 5, 1, 30))).toBe('2026-01-05');
     expect(todayISO(new Date(2026, 11, 31, 23, 59))).toBe('2026-12-31');
+  });
+});
+
+describe('invalidateRelationship', () => {
+  it('làm mới hồ sơ, dòng thời gian và mọi danh sách phụ thuộc quan hệ', () => {
+    const calls = [];
+    invalidateRelationship({ invalidateQueries: (o) => calls.push(o.queryKey) }, 'u1');
+    expect(calls).toEqual(relationshipQueryKeys('u1'));
+    expect(calls).toContainEqual(['profile', 'u1']);
+    expect(calls).toContainEqual(['user-posts', 'u1']);
+    expect(calls).toContainEqual(['suggestions']);
+    expect(calls).toContainEqual(['feed']);
   });
 });
