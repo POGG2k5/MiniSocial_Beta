@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from common.validators import not_in_future
+
 from .models import User
 
 
@@ -14,7 +16,7 @@ class RegisterSerializer(serializers.Serializer):
     email = serializers.EmailField(max_length=255)
     password = serializers.CharField(write_only=True, min_length=8, max_length=128)
     full_name = serializers.CharField(max_length=100)
-    birth_date = serializers.DateField(required=False, allow_null=True)
+    birth_date = serializers.DateField(required=False, allow_null=True, validators=[not_in_future])
 
 
 class EmailSerializer(serializers.Serializer):
