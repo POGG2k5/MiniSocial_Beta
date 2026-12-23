@@ -195,10 +195,10 @@ function Menu({ post, onEdit, onReport, onDelete, onPin }) {
   );
 }
 
-export default function PostCard({ post: initial, queryKeys = [['feed']] }) {
+export default function PostCard({ post: initial, queryKeys = [['feed']], defaultShowComments = false }) {
   const qc = useQueryClient();
   const [post, setPost] = useState(initial);
-  const [showComments, setShowComments] = useState(false);
+  const [showComments, setShowComments] = useState(defaultShowComments);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(initial.content);
   const [sharing, setSharing] = useState(false);

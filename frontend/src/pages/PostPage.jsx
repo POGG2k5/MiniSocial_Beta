@@ -16,7 +16,7 @@ export default function PostPage() {
           Bài viết đã bị xóa hoặc bạn không có quyền xem.
         </EmptyState>
       )}
-      {q.data && <PostCard post={q.data} queryKeys={[['post', postId]]} />}
+      {q.data && <PostCard post={q.data} queryKeys={[['post', postId]]} defaultShowComments />}
     </div>
   );
 }
