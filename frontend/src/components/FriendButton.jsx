@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { UserPlus, UserCheck, Clock, UserX } from 'lucide-react';
 import { userApi } from '../api/endpoints';
 import { errorMessage } from '../lib/errors';
+import { invalidateRelationship } from '../lib/relationship';
 import { toast } from '../store/toast';
 import { confirmDialog } from './ConfirmDialog';
 
@@ -12,10 +13,7 @@ export default function FriendButton({ userId, relationship, onChanged }) {
   const fid = relationship?.friendship_id;
   const done = (msg) => {
     if (msg) toast.success(msg);
-    qc.invalidateQueries({ queryKey: ['profile', userId] });
-    qc.invalidateQueries({ queryKey: ['friend-requests'] });
-    qc.invalidateQueries({ queryKey: ['friends'] });
-    qc.invalidateQueries({ queryKey: ['search'] });
+    invalidateRelationship(qc, userId);
     onChanged?.();
   };
   const m = useMutation({
