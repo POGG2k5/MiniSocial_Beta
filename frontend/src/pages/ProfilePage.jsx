@@ -21,6 +21,7 @@ import {
 } from '../components/ui';
 import { useCursorList } from '../hooks/useCursorList';
 import { errorMessage } from '../lib/errors';
+import { IMAGE_ACCEPT, uploadError } from '../lib/files';
 import { invalidateRelationship } from '../lib/relationship';
 import { mutualLabel, timeAgo, todayISO } from '../lib/format';
 import { useAuth } from '../store/auth';
@@ -169,7 +170,10 @@ export default function ProfilePage() {
   const pickFile = (purpose) => (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (file) upload.mutate({ file, purpose });
+    if (!file) return;
+    const err = uploadError(file);
+    if (err) toast.error(err);
+    else upload.mutate({ file, purpose });
   };
 
   return (
@@ -182,7 +186,7 @@ export default function ProfilePage() {
               <input
                 ref={coverRef}
                 type="file"
-                accept="image/*"
+                accept={IMAGE_ACCEPT}
                 className="hidden"
                 onChange={pickFile('cover')}
               />
@@ -204,7 +208,7 @@ export default function ProfilePage() {
                   <input
                     ref={avatarRef}
                     type="file"
-                    accept="image/*"
+                    accept={IMAGE_ACCEPT}
                     className="hidden"
                     onChange={pickFile('avatar')}
                   />
