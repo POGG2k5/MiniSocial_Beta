@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from common.validators import not_in_future
+
 from . import services
 
 
@@ -12,7 +14,7 @@ class ProfileUpdateSerializer(serializers.Serializer):
     full_name = serializers.CharField(max_length=100, required=False)
     bio = serializers.CharField(max_length=1000, required=False, allow_blank=True)
     location = serializers.CharField(max_length=100, required=False, allow_blank=True)
-    birth_date = serializers.DateField(required=False, allow_null=True)
+    birth_date = serializers.DateField(required=False, allow_null=True, validators=[not_in_future])
     avatar_url = serializers.CharField(max_length=500, required=False, allow_blank=True)
     cover_url = serializers.CharField(max_length=500, required=False, allow_blank=True)
 
