@@ -285,8 +285,12 @@ def mutual_friend_counts(user_id, candidate_ids):
     )
     for a, b in rows:
         a, b = str(a), str(b)
-        candidate = a if a in candidates else b
-        counts[candidate] += 1
+        # Xét cả hai chiều: nếu hai ứng viên đều là bạn của user và là bạn của nhau,
+        # cạnh này là bạn chung của cả hai người, không chỉ một.
+        if a in candidates and b in my_friends:
+            counts[a] += 1
+        if b in candidates and a in my_friends:
+            counts[b] += 1
     return counts
 
 
