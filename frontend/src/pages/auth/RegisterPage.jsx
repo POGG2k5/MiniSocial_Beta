@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { authApi } from '../../api/endpoints';
 import { errorMessage } from '../../lib/errors';
+import { todayISO } from '../../lib/format';
 import AuthLayout, { FormError } from './AuthLayout';
 
 const RULES = [
@@ -136,6 +137,7 @@ export default function RegisterPage() {
           <input
             id="birth_date"
             type="date"
+            max={todayISO()}
             className="input"
             value={form.birth_date}
             onChange={set('birth_date')}
