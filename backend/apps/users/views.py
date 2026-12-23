@@ -1,8 +1,10 @@
+import uuid
+
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.views import APIView
 
-from common.exceptions import NotFound
+from common.exceptions import NotFound, ServiceError
 from common.responses import api_success
 
 from . import services
@@ -64,6 +66,10 @@ class FriendListView(APIView):
 
     def get(self, request):
         uid = request.query_params.get("user_id") or request.user.id
+        try:
+            uid = uuid.UUID(str(uid))
+        except ValueError:
+            raise ServiceError("user_id không hợp lệ", errors={"user_id": ["Phải là UUID"]})
         if str(uid) != str(request.user.id) and services.is_blocked(request.user.id, uid):
             raise NotFound("Không tìm thấy người dùng")
         return api_success([services.summarize(u) for u in services.list_friends(uid)])
