@@ -107,9 +107,11 @@ def test_like_toggle_and_notification(user, other):
 
     a, b = auth_client(user), auth_client(other)
     pid = _post(a, content="like đi").data["data"]["id"]
-    assert b.post(f"/api/v1/posts/{pid}/like/").data["data"] == {"is_liked": True, "likes_count": 1}
+    liked = b.post(f"/api/v1/posts/{pid}/like/").data["data"]
+    assert liked["is_liked"] is True and liked["likes_count"] == 1 and liked["my_reaction"] == "LIKE"
     assert Notification.objects.filter(recipient=user, verb="POST_LIKED").count() == 1
-    assert b.post(f"/api/v1/posts/{pid}/like/").data["data"] == {"is_liked": False, "likes_count": 0}
+    unliked = b.post(f"/api/v1/posts/{pid}/like/").data["data"]
+    assert unliked["is_liked"] is False and unliked["likes_count"] == 0 and unliked["my_reaction"] is None
     b.post(f"/api/v1/posts/{pid}/like/")
     assert Notification.objects.filter(recipient=user, verb="POST_LIKED").count() == 1  # chống spam
     assert len(a.get(f"/api/v1/posts/{pid}/like/").data["data"]) == 1
@@ -179,3 +181,46 @@ def test_profile_timeline_respects_privacy_for_every_viewer(user, other, admin_u
         "FRIENDS",
         "PRIVATE",
     }
+
+
+def test_reactions_choose_change_and_remove(user, other):
+    stranger = UserFactory()
+    a, b, s = auth_client(user), auth_client(other), auth_client(stranger)
+    pid = _post(a, content="cảm xúc").data["data"]["id"]
+    url = f"/api/v1/posts/{pid}/like/"
+
+    r = b.post(url, {"reaction": "HAHA"}, format="json").data["data"]
+    assert r == {"is_liked": True, "likes_count": 1, "my_reaction": "HAHA", "top_reactions": ["HAHA"]}
+    # đổi cảm xúc: số đếm giữ nguyên
+    r = b.post(url, {"reaction": "LOVE"}, format="json").data["data"]
+    assert r["likes_count"] == 1 and r["my_reaction"] == "LOVE"
+    s.post(url, {"reaction": "LOVE"}, format="json")
+    a.post(url)  # cách gọi cũ = Thích
+    data = a.get(f"/api/v1/posts/{pid}/").data["data"]
+    assert data["likes_count"] == 3 and data["my_reaction"] == "LIKE"
+    assert data["top_reactions"] == ["LOVE", "LIKE"]
+    # danh sách người bày tỏ cảm xúc kèm loại cảm xúc
+    likers = {u["full_name"]: u["reaction"] for u in a.get(url).data["data"]}
+    assert likers[other.full_name] == "LOVE" and likers[user.full_name] == "LIKE"
+    # chọn lại đúng cảm xúc đang có thì gỡ
+    r = b.post(url, {"reaction": "LOVE"}, format="json").data["data"]
+    assert r["my_reaction"] is None and r["likes_count"] == 2
+    # cảm xúc không hợp lệ
+    assert b.post(url, {"reaction": "CRY"}, format="json").status_code == 400
+
+
+def test_reacting_twice_concurrently_counts_once(user, other, monkeypatch):
+    from django.db import IntegrityError
+
+    from apps.posts.models import Like
+
+    pid = _post(auth_client(user), content="bấm đúp").data["data"]["id"]
+    real_create = Like.objects.create
+
+    def racing_create(**kwargs):
+        real_create(**kwargs)  # lượt bấm kia vừa tạo xong
+        raise IntegrityError
+
+    monkeypatch.setattr(Like.objects, "create", racing_create)
+    auth_client(other).post(f"/api/v1/posts/{pid}/like/")
+    assert Post.objects.get(id=pid).likes_count == 0  # lượt kia tự cộng, lượt này không cộng thêm
