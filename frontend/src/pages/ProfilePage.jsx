@@ -21,6 +21,7 @@ import {
 } from '../components/ui';
 import { useCursorList } from '../hooks/useCursorList';
 import { errorMessage } from '../lib/errors';
+import { invalidateRelationship } from '../lib/relationship';
 import { mutualLabel, timeAgo, todayISO } from '../lib/format';
 import { useAuth } from '../store/auth';
 import { toast } from '../store/toast';
@@ -141,7 +142,7 @@ export default function ProfilePage() {
     mutationFn: () => userApi.block(userId),
     onSuccess: () => {
       toast.success('Đã chặn người dùng');
-      qc.invalidateQueries({ queryKey: ['profile', userId] });
+      invalidateRelationship(qc, userId);
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
